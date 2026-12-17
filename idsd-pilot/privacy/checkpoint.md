@@ -287,3 +287,65 @@
 - `capability_levels` 列表编辑、SettingsPage 模式开关（需后端配置 API）未做。
 - 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
 - 前端尚未做浏览器 E2E（设计文档 6.3 的 Playwright 场景）。
+
+---
+
+# Checkpoint: 隐私计算切片 6 —— 运行时隐私模式开关 + 隐私审批
+
+## 版本标签
+- slice6-v1：构建代理交卷版本，**holdout 93/93（100%）一次通过**（含前序 79 个回归）
+- slice6-baseline：切片 5 代码上的基线 79/93（14 个新场景失败，前序 79 个全绿）
+
+## 完成期望
+
+### 成功场景（7）
+- ✅ 模式查询默认值：`GET /api/privacy/mode` → `{ mode, source: 'env', env_mode }`，未设 `PRIVACY_MODE` 时两者都是 `observe`。
+- ✅ 运行时覆盖生效并回落：`PUT {mode:'enforce'}` → 200 `{mode:'enforce', source:'runtime', env_mode:'observe'}`；随后默认频道发手机号 → 403 `PRIVACY_DENIED`、响应体不含原文号码、审计 deny；`DELETE` → 200 `source:'env'`、`mode` 回 `observe`，同一条消息变 201、`privacy.redacted=false`、审计 allow（reason observe）。
+- ✅ 隐私审批列表：命中 `require_approval` 的领单出现在 `GET /api/privacy/approvals?team_id=` 且字段齐（authorization_request_id / task_id / group_id / task_title / level / reason / audit_id / requesting_team_id / requires_team_id / status）。
+- ✅ 审批批准后清空 pending：`POST /api/authorizations/:id/approve` 后 `status=pending` 为空、`status=all` 里该条为 `approved`。
+- ✅ `MSG.PRIVACY_APPROVAL === 'privacy.approval'`（unit）。
+- ✅ SettingsPage 隐私模式区块：读模式回显 select 与 source；改成 enforce 保存 → PUT `{mode}`、状态 `Privacy mode saved`、source 变 runtime；Reset to Env → DELETE、状态 `Privacy mode reset to env`、select 回 env 值。
+- ✅ AuthorizationsPage 隐私审批 tab：默认 tab 不发 `/api/privacy/approvals` 请求；切 tab → `GET /api/privacy/approvals?team_id=…`，卡片有标题 / `privacy-approval-level` / `privacy-approval-reason`；卡片内 Approve / Reject 走既有 `/api/authorizations/:id/approve|reject`，Approve 后重拉列表。
+
+### 失败场景（3）
+- ✅ PUT 模式非法（`bogus` / 缺字段）→ 400 `{error:'Invalid privacy mode'}`，GET 仍是 env 值。
+- ✅ 非隐私门槛驱动的普通人工审批请求不出现在 `/api/privacy/approvals`。
+- ✅ Settings 保存模式收到 400 → 状态 `Failed to save privacy mode`，select 保留用户选的 enforce。
+
+### 边界场景（4）
+- ✅ `PRIVACY_MODE=bogus` 环境值按 observe；`GET /api/privacy/mode` 如实回 `env_mode:'observe'`。
+- ✅ `status` 参数非法 → 400 `{error:'status must be pending or all'}`。
+- ✅ observe 模式下走自动批准的任务不进 approvals 列表（无 require_approval 审计）。
+- ✅ 隐私审批空态 `privacy-approvals-empty`（`No pending privacy approvals`），收到 `privacy.approval` WS 消息后重拉 approvals。
+
+## 验证结果
+- 基线门禁（评估器内置）：`npm test` ✓、`npm run typecheck` ✓；考官复核 `npm run lint` 0 errors / 54 存量 warnings、`npm run quality:gates` 3/3 ✓。
+- 构建代理自测新增 17 条 server（`modules/privacy/mode-and-approvals.test.ts`）+ 2 条 SettingsPage + 3 条 AuthorizationsPage；server 404 → 421，web 76 → 81，合计 608 条全绿（根 106），既有断言未改。
+- **Holdout 评估：slice6-v1 93/93（100%）** —— success 41、failure 22、boundary 30（含前序 79 个回归）。
+- 对比：slice6-baseline 79/93 → 实现补齐后 93/93。
+
+## 交付物
+- `packages/server/src/modules/privacy/mode.ts` —— `PrivacyMode`、`isPrivacyMode`、`getEnvPrivacyMode`、`getRuntimePrivacyMode`、`getEffectivePrivacyMode`、`getPrivacyModeState`、`setRuntimePrivacyMode`、`clearRuntimePrivacyMode`（读写 `privacy_settings`，读错/无行 → null）。
+- `packages/server/src/modules/privacy/gateway.ts` —— `getPrivacyMode()` 委托 `getEffectivePrivacyMode()`；`PrivacyMode` 仍从 gateway 导出；消息网关与 task-gate 自动跟随。
+- `packages/server/src/modules/privacy/approvals.ts` —— `listPrivacyApprovals({teamId,status})`：以 `authorization_requests` 为主表，`JOIN privacy_audit` 取该任务最新一条 `channel='task' AND decision='require_approval'`；`requires_team_id = group_tasks.source_team_id`；默认 pending，`all` 不过滤状态。
+- `packages/server/src/api/privacy.ts` —— `GET/PUT/DELETE /api/privacy/mode`、`GET /api/privacy/approvals`。
+- `packages/server/src/db/schema.sql` + `db/index.ts` —— schema v14，新表 `privacy_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)`；`if (version <= 13)` 幂等建表并置 14（v11/v12/v13 都落到 14）。
+- `packages/shared/src/constants.ts` —— `MSG.PRIVACY_APPROVAL = 'privacy.approval'`。
+- `packages/server/src/api/group-tasks.ts` —— `require_approval` 分支在插入授权请求后向 `source_team_id` 广播 `privacy.approval` `{ auditId, groupId, taskId, authorizationRequestId, requiresTeamId, requestingTeamId, level }`。
+- `packages/web/src/pages/SettingsPage.tsx` —— Privacy 区块：`privacy-mode-select` / `privacy-mode-source` / `privacy-mode-save` / `privacy-mode-reset` / `privacy-mode-status`。
+- `packages/web/src/pages/AuthorizationsPage.tsx` —— `auth-tab-authorizations` / `auth-tab-privacy` 两个 tab（默认 tab 行为不变）、隐私审批卡片 `privacy-approval-card` + level/reason 字段、空态 `privacy-approvals-empty`、WS `privacy.approval` 触发重拉。
+- `idsd-pilot/privacy/holdout/evaluate.ts` —— 每个场景结束后（`restoreEnv()` 之前）`DELETE /api/privacy/mode`，清掉运行时覆盖避免串场。
+- `idsd-pilot/privacy/holdout/units/privacy-approval-event.ts` + 14 个场景 md（HTTP inject 7 / unit 1 / web 4 等）。
+
+## 考官备注
+- 构建代理越出「只改 domains.test.ts 两处版本号」红线的两处已申报：`modules/privacy/privacy-migration.test.ts` 一行 `toBe(13)` → `toBe(14)`（v12 库现在迁到 14）、`test-helpers.ts` 的 `PRAGMA user_version` 引脚 13 → 14（否则 `TC-D001-001` 读旧值）。均为 schema 升级的直接结果，非断言放宽。
+- 构建代理自定：「最新 require_approval 审计」按 `ts DESC, rowid DESC` 取该任务最新一条；当前流程里每个授权请求紧跟一条 require_approval 审计，符合意图。`privacy.approval` 只广播给 `source_team_id`（审批方），不发给领单方。
+- 六次评估（slice1~6 v1）均一次过，没有考题问题需要修，也没有实现缺陷返工。
+- 设计文档里 SettingsPage 的「隐私模块开关」与 AuthorizationsPage 的「隐私审批 tab」两项遗留至此补齐；改为运行时覆盖后，`PRIVACY_MODE` 环境变量仍是默认基线，PUT 是持久化的运行时覆盖，DELETE 回落到 env。
+
+## 遗留事项
+- `message.new` 的 taskId 传递（见切片 4 待议）。
+- `capability_levels` 列表编辑未做。
+- 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
+- 前端尚未做浏览器 E2E（设计文档 6.3 的 Playwright 场景）。
+- daemon 侧 `getDaemonPrivacyMode()` 仍只读进程 env，不感知 server 运行时覆盖（daemon 有自己的守护进程环境，需另议）。

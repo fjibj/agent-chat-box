@@ -499,6 +499,13 @@ async function main() {
       if (!r.pass) break;
     }
     const status = checkResults.every((r) => r.pass) ? 'PASS' : 'FAIL';
+    // Clear any runtime privacy mode override set by the scenario (no-op when the route
+    // does not exist yet) so later scenarios start from the env-derived mode.
+    try {
+      await app.inject({ method: 'DELETE', url: '/api/privacy/mode' });
+    } catch {
+      /* ignore */
+    }
     restoreEnv();
     results.total += 1;
     if (status === 'PASS') results.passed += 1;

@@ -138,6 +138,34 @@ phases:
       boundary 26（含前序 69 个回归）。基线门禁 test/typecheck 均 true。
       对比 slice5-baseline 69/79（10 个 UI 场景失败）。
 
+  - name: slice6-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 6：运行时隐私模式开关（schema v14 + privacy_settings 表 + GET/PUT/DELETE
+      /api/privacy/mode + SettingsPage 隐私区块）与隐私审批（GET /api/privacy/approvals +
+      privacy.approval WS 事件常量 + AuthorizationsPage 隐私审批 tab）。
+      考卷 14 个新场景（HTTP inject / unit / web 混合）；评估器每场景结束后 DELETE
+      /api/privacy/mode 清掉运行时覆盖，防止串场。
+      空实现基线 slice6-baseline：79/93（14 个新场景均挂，前序 79 个全绿）。
+      构建代理（worker 子会话）盲写，不可见 holdout/。
+      交付：modules/privacy/{mode,approvals}.ts、gateway.ts 委托 getEffectivePrivacyMode、
+      api/privacy.ts 四条路由、MSG.PRIVACY_APPROVAL + group-tasks 广播、schema v14、
+      SettingsPage 隐私区块、AuthorizationsPage 隐私审批 tab。
+      门禁：npm test 608（根 106 + server 421 + web 81）。typecheck、lint 0 errors /
+      54 warnings、quality:gates 3/3。
+  - name: slice6-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice6-v1：93/93（100%）一次通过——success 41、failure 22、
+      boundary 30（含前序 79 个回归）。基线门禁 test/typecheck 均 true。
+      对比 slice6-baseline 79/93（14 个新场景失败）。
+      worker 申报两处越出“只改 domains.test.ts 版本号”红线的 schema 版本引脚改动：
+      tests/privacy/privacy-migration.test.ts 与 test-helpers.ts 各一行 13→14。
+
 version_tags:
   - slice0-sanity
   - slice1-baseline
@@ -150,3 +178,5 @@ version_tags:
   - slice4-v1
   - slice5-baseline
   - slice5-v1
+  - slice6-baseline
+  - slice6-v1

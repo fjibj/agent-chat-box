@@ -303,6 +303,19 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
 
       db.save();
 
+      // Notify the approving team when the privacy gate requires manual approval
+      if (privacyGate?.decision === 'require_approval') {
+        broadcastToTeam(groupTask.source_team_id, MSG.PRIVACY_APPROVAL, {
+          auditId: privacyGate.auditId,
+          groupId: groupTask.group_id,
+          taskId: tid,
+          authorizationRequestId: authRequestId,
+          requiresTeamId: groupTask.source_team_id,
+          requestingTeamId: body.team_id,
+          level: privacyGate.level,
+        });
+      }
+
       // Check for auto authorization mode
       const groupStmt2 = db.prepare('SELECT contract_yaml FROM groups WHERE id = ?');
       groupStmt2.bind([groupTask.group_id]);

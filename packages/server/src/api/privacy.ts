@@ -8,6 +8,14 @@ import {
   updateGroupPrivacyPolicy,
 } from '../modules/privacy/policy.js';
 import type { GroupPrivacyContext } from '../modules/privacy/policy.js';
+import {
+  clearRuntimePrivacyMode,
+  getEnvPrivacyMode,
+  getPrivacyModeState,
+  isPrivacyMode,
+  setRuntimePrivacyMode,
+} from '../modules/privacy/mode.js';
+import { listPrivacyApprovals } from '../modules/privacy/approvals.js';
 
 /** Register privacy API routes */
 export async function registerPrivacyRoutes(app: FastifyInstance): Promise<void> {
@@ -105,5 +113,42 @@ export async function registerPrivacyRoutes(app: FastifyInstance): Promise<void>
     }
 
     return { success: true, privacy: result.privacy };
+  });
+
+  // GET /api/privacy/mode — read the effective privacy mode and its source
+  app.get('/api/privacy/mode', async () => {
+    return getPrivacyModeState();
+  });
+
+  // PUT /api/privacy/mode — persist a runtime privacy mode override
+  app.put('/api/privacy/mode', async (request: FastifyRequest, reply: FastifyReply) => {
+    const body = (request.body ?? {}) as { mode?: unknown };
+
+    if (!isPrivacyMode(body.mode)) {
+      return reply.status(400).send({ error: 'Invalid privacy mode' });
+    }
+
+    setRuntimePrivacyMode(body.mode);
+    return { mode: body.mode, source: 'runtime', env_mode: getEnvPrivacyMode() };
+  });
+
+  // DELETE /api/privacy/mode — clear the runtime override and fall back to env
+  app.delete('/api/privacy/mode', async () => {
+    clearRuntimePrivacyMode();
+    const envMode = getEnvPrivacyMode();
+    return { mode: envMode, source: 'env', env_mode: envMode };
+  });
+
+  // GET /api/privacy/approvals — list authorization requests driven by require_approval
+  app.get('/api/privacy/approvals', async (request: FastifyRequest, reply: FastifyReply) => {
+    const query = (request.query ?? {}) as { team_id?: string; status?: string };
+
+    const status = query.status;
+    if (status !== undefined && status !== 'pending' && status !== 'all') {
+      return reply.status(400).send({ error: 'status must be pending or all' });
+    }
+
+    const approvals = listPrivacyApprovals({ teamId: query.team_id, status });
+    return { approvals };
   });
 }

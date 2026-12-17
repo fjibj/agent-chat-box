@@ -119,11 +119,11 @@ export function migrate(db: DatabaseWrapper): void {
   if (version === 0) {
     const schema = fs.readFileSync(SCHEMA_PATH, 'utf-8');
     db.exec(schema);
-    // schema.sql already contains the latest schema (v13) and sets user_version
+    // schema.sql already contains the latest schema (v14) and sets user_version
     // but we explicitly set it here as a safeguard
-    db.run('PRAGMA user_version = 13');
-    version = 13;
-    console.log('[db] Schema v13 created');
+    db.run('PRAGMA user_version = 14');
+    version = 14;
+    console.log('[db] Schema v14 created');
   } else if (version === 1) {
     // v1 → v2: add sender_name column to messages
     db.run('ALTER TABLE messages ADD COLUMN sender_name TEXT');
@@ -525,6 +525,23 @@ export function migrate(db: DatabaseWrapper): void {
     db.run('PRAGMA user_version = 13');
     version = 13;
     console.log('[db] Migrated schema to v13 (privacy audit)');
+  }
+
+  if (version <= 13) {
+    // v13 → v14: add the runtime privacy settings table
+    console.log('[db] Migrating v13 → v14 (privacy settings)...');
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS privacy_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+
+    db.run('PRAGMA user_version = 14');
+    version = 14;
+    console.log('[db] Migrated schema to v14 (privacy settings)');
   }
 }
 

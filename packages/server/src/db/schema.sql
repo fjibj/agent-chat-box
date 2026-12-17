@@ -1,5 +1,5 @@
 -- Agent Chat Box Database Schema
--- Version: 13
+-- Version: 14
 
 -- Teams table
 CREATE TABLE IF NOT EXISTS teams (
@@ -289,7 +289,14 @@ CREATE TABLE IF NOT EXISTS privacy_audit (
 CREATE INDEX IF NOT EXISTS idx_privacy_audit_ts ON privacy_audit(ts);
 CREATE INDEX IF NOT EXISTS idx_privacy_audit_group ON privacy_audit(group_id, ts);
 
-PRAGMA user_version = 13;
+-- Runtime privacy settings (key/value overrides, e.g. key='mode')
+CREATE TABLE IF NOT EXISTS privacy_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+PRAGMA user_version = 14;
 
 -- FTS5 not available in sql.js WASM build
 -- Full-text search will use LIKE queries or external search module

@@ -67,6 +67,9 @@ export function SettingsPage() {
   const [machines, setMachines] = useState<{ id: string; name: string; apiKey?: string }[]>([]);
   const [peers, setPeers] = useState<FederationPeer[]>([]);
   const [showNewKey, setShowNewKey] = useState<string | null>(null);
+  const [privacyMode, setPrivacyMode] = useState('observe');
+  const [privacySource, setPrivacySource] = useState('');
+  const [privacyStatus, setPrivacyStatus] = useState('');
 
   useEffect(() => {
     fetch('/api/server-info')
@@ -83,7 +86,45 @@ export function SettingsPage() {
       .then(res => res.json())
       .then(data => setPeers(data.peers || []))
       .catch(console.error);
+
+    fetch('/api/privacy/mode')
+      .then(res => res.json())
+      .then(data => {
+        if (typeof data.mode === 'string') setPrivacyMode(data.mode);
+        if (typeof data.source === 'string') setPrivacySource(data.source);
+      })
+      .catch(console.error);
   }, []);
+
+  const handleSavePrivacyMode = async () => {
+    try {
+      const res = await fetch('/api/privacy/mode', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: privacyMode }),
+      });
+      if (!res.ok) throw new Error('Failed to save privacy mode');
+      const data = await res.json();
+      if (typeof data.mode === 'string') setPrivacyMode(data.mode);
+      if (typeof data.source === 'string') setPrivacySource(data.source);
+      setPrivacyStatus('Privacy mode saved');
+    } catch {
+      setPrivacyStatus('Failed to save privacy mode');
+    }
+  };
+
+  const handleResetPrivacyMode = async () => {
+    try {
+      const res = await fetch('/api/privacy/mode', { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to save privacy mode');
+      const data = await res.json();
+      if (typeof data.mode === 'string') setPrivacyMode(data.mode);
+      if (typeof data.source === 'string') setPrivacySource(data.source);
+      setPrivacyStatus('Privacy mode reset to env');
+    } catch {
+      setPrivacyStatus('Failed to save privacy mode');
+    }
+  };
 
   const handleGenerateKey = async (machineId: string) => {
     try {
@@ -184,6 +225,49 @@ export function SettingsPage() {
               ))}
             </div>
           )}
+        </section>
+
+        {/* Privacy */}
+        <section className="bg-gray-800 rounded-lg p-4">
+          <h3 className="text-sm font-semibold text-gray-400 uppercase mb-3">Privacy</h3>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <label className="text-xs text-gray-500">Mode</label>
+              <select
+                data-testid="privacy-mode-select"
+                value={privacyMode}
+                onChange={e => setPrivacyMode(e.target.value)}
+                className="px-3 py-1.5 bg-gray-700 text-white text-sm rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="off">Off</option>
+                <option value="observe">Observe</option>
+                <option value="enforce">Enforce</option>
+              </select>
+              <span className="text-xs text-gray-500">Source:</span>
+              <span data-testid="privacy-mode-source" className="text-xs text-gray-300 font-mono">
+                {privacySource}
+              </span>
+            </div>
+            <div className="flex gap-3">
+              <button
+                data-testid="privacy-mode-save"
+                onClick={handleSavePrivacyMode}
+                className="px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 rounded transition-colors"
+              >
+                Save Privacy Mode
+              </button>
+              <button
+                data-testid="privacy-mode-reset"
+                onClick={handleResetPrivacyMode}
+                className="px-3 py-1.5 text-xs bg-gray-600 hover:bg-gray-500 rounded transition-colors"
+              >
+                Reset to Env
+              </button>
+            </div>
+            <div data-testid="privacy-mode-status" className="text-xs text-gray-400">
+              {privacyStatus}
+            </div>
+          </div>
         </section>
 
         {/* API Keys */}

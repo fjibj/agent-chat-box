@@ -94,4 +94,5 @@ export const MSG = {
 
   // Privacy
   PRIVACY_DECISION: 'privacy.decision',
+  PRIVACY_APPROVAL: 'privacy.approval',
 } as const;

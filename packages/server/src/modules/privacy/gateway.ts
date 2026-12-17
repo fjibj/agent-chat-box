@@ -3,19 +3,18 @@ import type { DataLevel, PrivacyLabel, PrivacyRedaction } from '@agent-chat-box/
 import { createDefaultPrivacyPolicy, loadGroupPrivacyPolicy } from './policy.js';
 import { hashPayload, writePrivacyAudit } from './audit.js';
 import { redactText } from './redact.js';
+import { getEffectivePrivacyMode } from './mode.js';
+import type { PrivacyMode } from './mode.js';
 
-/** Global privacy gate mode (PRIVACY_MODE env, default observe). */
-export type PrivacyMode = 'off' | 'observe' | 'enforce';
+// Global privacy gate mode (runtime override in privacy_settings, else PRIVACY_MODE env).
+export type { PrivacyMode };
 
 /** Outbound decision taken by the gateway for a single message. */
 export type GatewayDecision = 'allow' | 'redact' | 'deny';
 
-/** Read the current privacy mode from PRIVACY_MODE. */
+/** Read the current effective privacy mode (runtime override, else PRIVACY_MODE). */
 export function getPrivacyMode(): PrivacyMode {
-  const raw = (process.env.PRIVACY_MODE || '').trim().toLowerCase();
-  if (raw === 'off') return 'off';
-  if (raw === 'enforce') return 'enforce';
-  return 'observe';
+  return getEffectivePrivacyMode();
 }
 
 const GROUP_CHANNEL_PREFIX = 'group-channel-';
