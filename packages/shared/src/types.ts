@@ -101,6 +101,7 @@ export interface Message {
   replyTo?: string;
   attachments?: Attachment[];
   privacy?: PrivacyLabel;
+  taskId?: string;
   createdAt: number;
 }
 

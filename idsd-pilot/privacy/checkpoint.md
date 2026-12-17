@@ -349,3 +349,36 @@
 - 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
 - 前端尚未做浏览器 E2E（设计文档 6.3 的 Playwright 场景）。
 - daemon 侧 `getDaemonPrivacyMode()` 仍只读进程 env，不感知 server 运行时覆盖（daemon 有自己的守护进程环境，需另议）。
+
+---
+
+# Checkpoint: 隐私计算切片 7 —— 消息携带 `task_id` 贯通
+
+## 版本标签
+- slice7-v1：构建代理交卷版本；切片 7 的 9 个新场景全绿、前序 93 个全绿（共 103/122，剩下 19 挂均为切片 8/9/10 未实现场景）
+- slice7-baseline：切片 6 代码上的基线 96/102（6 个新场景失败，3 个只断言“不出现 taskId”的边界基线即绿）
+
+## 完成期望
+- ✅ 带 `task_id` 发消息 → 201 `message.taskId` 回显；历史消息带回 `taskId`。
+- ✅ observe 下带手机号 + `task_id` → `taskId` 与 `privacy { level:'L2', taint:['PHONE'], redacted:false }` 并存。
+- ✅ `task_id` 为非字符串 → 400 `{ error: 'task_id must be a string' }`，不落库、不记审计。
+- ✅ 不带 / 空串 / `null` 的 `task_id` → 201 且响应体不出现 `taskId`；不校验任务是否存在。
+- ✅ schema v15：`messages.task_id TEXT`，`if (version <= 14)` 幂等迁移（`PRAGMA table_info` 检列），v11~v14 旧库都能迁到 15。
+
+## 验证结果
+- 基线门禁：`npm test` ✓（根 106 + server 425 + web 81 = 612）、`npm run typecheck` ✓；考官复核 `npm run lint` 0 errors / 54 warnings。
+- 构建代理新增 `packages/server/src/api/messages-task-id.test.ts`（REST + WS 两条路径、空串/null/非法、历史、迁移幂等）。
+- **Holdout 评估：slice7-v1 切片 7 场景 9/9 一次过**（全量 122 个中 103 通过，19 挂为后续切片场景）。
+
+## 交付物
+- `packages/shared/src/types.ts` —— `Message.taskId?: string`。
+- `packages/server/src/api/messages.ts` —— `parseTaskId`、`saveMessage({ taskId })`、`rowToMessage`/三个 SELECT 带 `task_id`、REST 路由接受 `task_id`（非字符串 400，空串/null 当未提供）。
+- `packages/server/src/ws/handler.ts` —— `message.send` 接受 `task_id`（非法类型 `INVALID_PAYLOAD`）。
+- `packages/server/src/db/schema.sql` + `db/index.ts` —— schema v15 与幂等迁移。
+- `packages/server/src/modules/privacy/mode-and-approvals.test.ts` —— 两处 schema 版本引脚 14→15（worker 申报）。
+- `idsd-pilot/privacy/holdout/evaluate.ts` —— `parseScenario` 加 CRLF 归一化（老场景文件 CRLF 导致 front-matter 解析失败的考官修复）。
+
+## 考官备注
+- 本轮考官失误：写切片 7 考题时用 PowerShell 双引号内的 `$any`/`$none` 被展开为空串，导致 3 个场景首跑失败；已修正并回填。
+- worker 自报两处越出“只改三处版本引脚”范围：`modules/privacy/mode-and-approvals.test.ts` 两处 14→15（切片 6 自己新增的迁移测试），属 schema 升级直结果，已认可。
+- daemon 侧 `index.ts` 已按 `m.taskId ?? m.task_id` 取任务号，未改。

@@ -66,7 +66,7 @@ describe('Privacy schema migration v12 → v13', () => {
     migrate(db);
 
     const versionResult = db.exec('PRAGMA user_version');
-    expect(versionResult[0].values[0][0]).toBe(14);
+    expect(versionResult[0].values[0][0]).toBe(15);
 
     const messageColumns = db.exec('PRAGMA table_info(messages)')[0].values.map((v) => String(v[1]));
     expect(messageColumns).toContain('privacy_json');

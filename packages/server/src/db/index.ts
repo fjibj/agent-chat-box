@@ -119,11 +119,11 @@ export function migrate(db: DatabaseWrapper): void {
   if (version === 0) {
     const schema = fs.readFileSync(SCHEMA_PATH, 'utf-8');
     db.exec(schema);
-    // schema.sql already contains the latest schema (v14) and sets user_version
+    // schema.sql already contains the latest schema (v15) and sets user_version
     // but we explicitly set it here as a safeguard
-    db.run('PRAGMA user_version = 14');
-    version = 14;
-    console.log('[db] Schema v14 created');
+    db.run('PRAGMA user_version = 15');
+    version = 15;
+    console.log('[db] Schema v15 created');
   } else if (version === 1) {
     // v1 → v2: add sender_name column to messages
     db.run('ALTER TABLE messages ADD COLUMN sender_name TEXT');
@@ -542,6 +542,24 @@ export function migrate(db: DatabaseWrapper): void {
     db.run('PRAGMA user_version = 14');
     version = 14;
     console.log('[db] Migrated schema to v14 (privacy settings)');
+  }
+
+  if (version <= 14) {
+    // v14 → v15: add the optional task association column to messages
+    console.log('[db] Migrating v14 → v15 (message task_id)...');
+
+    // Add task_id to messages only if the table exists and the column is missing
+    // (handles databases where the column was created but user_version was not bumped)
+    const messagesInfo = db.exec(`PRAGMA table_info(messages)`);
+    const messageColumns =
+      messagesInfo.length > 0 ? messagesInfo[0].values.map((row) => String(row[1])) : [];
+    if (messageColumns.length > 0 && !messageColumns.includes('task_id')) {
+      db.exec(`ALTER TABLE messages ADD COLUMN task_id TEXT;`);
+    }
+
+    db.run('PRAGMA user_version = 15');
+    version = 15;
+    console.log('[db] Migrated schema to v15 (message task_id)');
   }
 }
 

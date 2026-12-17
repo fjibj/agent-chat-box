@@ -37,9 +37,16 @@ function parsePrivacyJson(raw: unknown): PrivacyLabel | undefined {
   }
 }
 
+/** Parse the persisted task association, returning undefined when absent or blank */
+function parseTaskId(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || raw.trim().length === 0) return undefined;
+  return raw;
+}
+
 /** Map a messages table row to a Message (attaches privacy only when tagged) */
 function rowToMessage(row: Record<string, unknown>): Message {
   const privacy = parsePrivacyJson(row.privacy_json);
+  const taskId = parseTaskId(row.task_id);
   return {
     id: row.id as string,
     channelId: row.channel_id as string,
@@ -51,6 +58,7 @@ function rowToMessage(row: Record<string, unknown>): Message {
     replyTo: row.reply_to as string | undefined,
     attachments: row.attachments ? JSON.parse(row.attachments as string) : undefined,
     ...(privacy ? { privacy } : {}),
+    ...(taskId ? { taskId } : {}),
     createdAt: row.created_at as number,
   };
 }
@@ -66,14 +74,16 @@ export function saveMessage(data: {
   replyTo?: string;
   attachments?: Array<{ id: string; url: string; name: string; mime: string; size: number }>;
   privacy?: PrivacyLabel;
+  taskId?: string;
 }): Message {
   const db = getDatabase();
   const id = crypto.randomUUID();
   const now = Date.now();
+  const taskId = parseTaskId(data.taskId);
 
   db.run(
-    `INSERT INTO messages (id, channel_id, sender_id, sender_kind, sender_name, content, mentions, reply_to, attachments, privacy_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO messages (id, channel_id, sender_id, sender_kind, sender_name, content, mentions, reply_to, attachments, privacy_json, task_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       data.channelId,
@@ -85,6 +95,7 @@ export function saveMessage(data: {
       data.replyTo || null,
       data.attachments ? JSON.stringify(data.attachments) : null,
       data.privacy ? JSON.stringify(data.privacy) : null,
+      taskId ?? null,
       now,
     ],
   );
@@ -101,6 +112,7 @@ export function saveMessage(data: {
     replyTo: data.replyTo,
     attachments: data.attachments,
     ...(data.privacy ? { privacy: data.privacy } : {}),
+    ...(taskId ? { taskId } : {}),
     createdAt: now,
   };
 }
@@ -110,7 +122,7 @@ export function getRecentMessages(channelId: string, limit: number = 50): Messag
   const db = getDatabase();
   const messages: Message[] = [];
   const stmt = db.prepare(
-    'SELECT id, channel_id, sender_id, sender_kind, sender_name, content, mentions, reply_to, attachments, privacy_json, created_at FROM messages WHERE channel_id = ? ORDER BY created_at DESC LIMIT ?',
+    'SELECT id, channel_id, sender_id, sender_kind, sender_name, content, mentions, reply_to, attachments, privacy_json, task_id, created_at FROM messages WHERE channel_id = ? ORDER BY created_at DESC LIMIT ?',
   );
   stmt.bind([channelId, limit]);
 
@@ -133,7 +145,7 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
     const db = getDatabase();
 
     let sql =
-      'SELECT id, channel_id, sender_id, sender_kind, sender_name, content, mentions, reply_to, attachments, privacy_json, created_at FROM messages WHERE channel_id = ?';
+      'SELECT id, channel_id, sender_id, sender_kind, sender_name, content, mentions, reply_to, attachments, privacy_json, task_id, created_at FROM messages WHERE channel_id = ?';
     const params: unknown[] = [id];
 
     if (query.before) {
@@ -169,6 +181,7 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
       sender_kind?: unknown;
       sender_name?: unknown;
       mentions?: unknown;
+      task_id?: unknown;
     };
 
     if (typeof body.content !== 'string' || body.content.length === 0) {
@@ -186,6 +199,10 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
       (!Array.isArray(body.mentions) || body.mentions.some((m) => typeof m !== 'string'))
     ) {
       return reply.status(400).send({ error: 'mentions must be an array of strings' });
+    }
+
+    if (body.task_id !== undefined && body.task_id !== null && typeof body.task_id !== 'string') {
+      return reply.status(400).send({ error: 'task_id must be a string' });
     }
 
     const db = getDatabase();
@@ -237,6 +254,7 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
       content: gateway.content,
       mentions: body.mentions as string[] | undefined,
       privacy: gateway.privacy,
+      taskId: typeof body.task_id === 'string' ? body.task_id : undefined,
     });
 
     broadcastToChannel(id, MSG.MSG_NEW, { message });

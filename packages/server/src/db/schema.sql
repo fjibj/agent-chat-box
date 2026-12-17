@@ -1,5 +1,5 @@
 -- Agent Chat Box Database Schema
--- Version: 14
+-- Version: 15
 
 -- Teams table
 CREATE TABLE IF NOT EXISTS teams (
@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS messages (
   reply_to TEXT,
   attachments TEXT,
   privacy_json TEXT,
+  task_id TEXT,
   created_at INTEGER DEFAULT (unixepoch())
 );
 
@@ -296,7 +297,7 @@ CREATE TABLE IF NOT EXISTS privacy_settings (
   updated_at INTEGER NOT NULL
 );
 
-PRAGMA user_version = 14;
+PRAGMA user_version = 15;
 
 -- FTS5 not available in sql.js WASM build
 -- Full-text search will use LIKE queries or external search module

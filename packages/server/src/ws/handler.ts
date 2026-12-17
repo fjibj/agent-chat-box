@@ -571,10 +571,16 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     mentions?: string[];
     reply_to?: string;
     attachments?: Array<{ id: string; url: string; name: string; mime: string; size: number }>;
+    task_id?: unknown;
   };
 
   if (!data.channel_id || !data.content) {
     sendError(client, msg.id, 'INVALID_PAYLOAD', 'channel_id and content are required');
+    return;
+  }
+
+  if (data.task_id !== undefined && data.task_id !== null && typeof data.task_id !== 'string') {
+    sendError(client, msg.id, 'INVALID_PAYLOAD', 'task_id must be a string');
     return;
   }
 
@@ -628,6 +634,7 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     replyTo: data.reply_to,
     attachments: data.attachments,
     privacy: gateway.privacy,
+    taskId: typeof data.task_id === 'string' ? data.task_id : undefined,
   });
 
   // Send ack to sender

@@ -101,7 +101,7 @@ const { ensureDefaultChannel } = await import('../../../packages/server/src/api/
 // ============================================================
 
 function parseScenario(file: string) {
-  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '');
+  const raw = fs.readFileSync(file, 'utf-8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const name = path.basename(file, '.md');
   const category = path.basename(path.dirname(file));
   let checks: Array<Record<string, any>> | null = null;

@@ -165,6 +165,30 @@ phases:
       对比 slice6-baseline 79/93（14 个新场景失败）。
       worker 申报两处越出“只改 domains.test.ts 版本号”红线的 schema 版本引脚改动：
       tests/privacy/privacy-migration.test.ts 与 test-helpers.ts 各一行 13→14。
+  - name: slice7-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 7：消息携带 task_id 贯通（schema v15 加 messages.task_id；REST 与 WS 发送接受可选
+      task_id；Message.taskId；历史与 message.new 带回）。考卷 9 个新场景（HTTP inject）。
+      空实现基线 slice7-baseline：96/102（6 个新场景挂，3 个只断言“不出现 taskId”的边界基线
+      即绿，前序 93 个全绿）。
+      构建代理（worker 子会话）盲写，不可见 holdout/。
+      交付：shared Message.taskId、messages.ts（parseTaskId/rowToMessage/saveMessage/三条路由 + WS
+      handleMessageSend）、schema v15 + 幂等迁移、新增 api/messages-task-id.test.ts。
+      门禁：npm test 全绿（根 106 + server 425+ + web 81）。
+  - name: slice7-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice7-v1：103/122 通过，19 挂全部是切片 8/9/10 尚未实现的场景
+      （切片 7 的 9 个新场景全绿，前序 93 个全绿）。
+      考官修了三处考题生成时的 shell 展开问题（$any/$none 键被 PowerShell 置空）与
+      evaluate.ts 的 CRLF 归一化（老场景文件 CRLF 导致 front-matter 解析失败）。
+      worker 额外同步了两处 schema 版本号引脚（mode-and-approvals.test.ts 两处 14→15），
+      属 schema 升级直结果。
 
 version_tags:
   - slice0-sanity
@@ -180,3 +204,5 @@ version_tags:
   - slice5-v1
   - slice6-baseline
   - slice6-v1
+  - slice7-baseline
+  - slice7-v1
