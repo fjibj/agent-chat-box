@@ -332,14 +332,14 @@ describe('Privacy schema migration v13 → v14', () => {
     migrate(db);
 
     const versionResult = db.exec('PRAGMA user_version');
-    expect(versionResult[0].values[0][0]).toBe(15);
+    expect(versionResult[0].values[0][0]).toBe(16);
 
     const columns = db.exec('PRAGMA table_info(privacy_settings)')[0].values.map((v) => String(v[1]));
     expect(columns).toEqual(expect.arrayContaining(['key', 'value', 'updated_at']));
 
     expect(() => migrate(db)).not.toThrow();
     const versionAfter = db.exec('PRAGMA user_version');
-    expect(versionAfter[0].values[0][0]).toBe(15);
+    expect(versionAfter[0].values[0][0]).toBe(16);
     resetDatabase();
   });
 });

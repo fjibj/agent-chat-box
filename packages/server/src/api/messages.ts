@@ -224,11 +224,13 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
         : undefined;
 
     // Shared privacy gateway: classify, tag and audit; enforce mode may redact or block.
+    const taskId = parseTaskId(body.task_id);
     const gateway = gateMessageOutbound({
       channelId: id,
       content: body.content,
       senderId,
       senderKind,
+      taskId,
     });
 
     if (gateway.decision === 'deny') {
@@ -254,7 +256,7 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
       content: gateway.content,
       mentions: body.mentions as string[] | undefined,
       privacy: gateway.privacy,
-      taskId: typeof body.task_id === 'string' ? body.task_id : undefined,
+      taskId,
     });
 
     broadcastToChannel(id, MSG.MSG_NEW, { message });

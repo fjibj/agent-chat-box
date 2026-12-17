@@ -1,4 +1,6 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import { LEVEL_ORDER, isDataLevel } from '@agent-chat-box/shared';
+import type { DataLevel } from '@agent-chat-box/shared';
 import { getDatabase, DatabaseWrapper } from '../db/index.js';
 
 /** A domain member row joined with its group name. */
@@ -6,6 +8,7 @@ interface DomainMemberRow {
   group_id: string;
   group_name: string;
   capabilities: string;
+  level_cap: string | null;
   joined_at: number;
 }
 
@@ -22,7 +25,7 @@ export function parseCapabilities(raw: string): string[] {
 /** Load all member groups of a domain ordered by join time (ascending). */
 export function getDomainMembers(db: DatabaseWrapper, domainId: string): DomainMemberRow[] {
   const stmt = db.prepare(`
-    SELECT dm.group_id, g.name AS group_name, dm.capabilities, dm.joined_at
+    SELECT dm.group_id, g.name AS group_name, dm.capabilities, dm.level_cap, dm.joined_at
     FROM domain_members dm
     JOIN groups g ON g.id = dm.group_id
     WHERE dm.domain_id = ?
@@ -156,7 +159,11 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
     '/api/domains/:id/capabilities',
     async (request: FastifyRequest, reply: FastifyReply) => {
       const { id } = request.params as { id: string };
-      const body = request.body as { group_id?: string; capabilities?: unknown };
+      const body = request.body as {
+        group_id?: string;
+        capabilities?: unknown;
+        level_cap?: unknown;
+      };
 
       const db = getDatabase();
 
@@ -174,11 +181,27 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
       }
       const caps: string[] = capabilities;
 
-      db.run('UPDATE domain_members SET capabilities = ? WHERE domain_id = ? AND group_id = ?', [
-        JSON.stringify(caps),
-        id,
-        body.group_id,
-      ]);
+      // Optional level cap: when supplied it must be a valid data level
+      let levelCap: DataLevel | undefined;
+      if (body.level_cap !== undefined) {
+        if (!isDataLevel(body.level_cap)) {
+          return reply.status(400).send({ error: 'level_cap must be L1, L2, or L3' });
+        }
+        levelCap = body.level_cap;
+      }
+
+      if (levelCap) {
+        db.run(
+          'UPDATE domain_members SET capabilities = ?, level_cap = ? WHERE domain_id = ? AND group_id = ?',
+          [JSON.stringify(caps), levelCap, id, body.group_id],
+        );
+      } else {
+        db.run('UPDATE domain_members SET capabilities = ? WHERE domain_id = ? AND group_id = ?', [
+          JSON.stringify(caps),
+          id,
+          body.group_id,
+        ]);
+      }
       db.save();
 
       return { success: true };
@@ -197,13 +220,18 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
       group_id: m.group_id,
       group_name: m.group_name,
       capabilities: parseCapabilities(m.capabilities),
+      level_cap: (m.level_cap ?? 'L1') as DataLevel,
     }));
   });
 
   // GET /api/domains/:id/discover — capability discovery with reputation ordering
   app.get('/api/domains/:id/discover', async (request: FastifyRequest, reply: FastifyReply) => {
     const { id } = request.params as { id: string };
-    const query = request.query as { capabilities?: string; group_id?: string };
+    const query = request.query as {
+      capabilities?: string;
+      group_id?: string;
+      required_level?: string;
+    };
 
     const db = getDatabase();
 
@@ -213,6 +241,15 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
       return reply.status(400).send({ error: 'group_id query param is required' });
     }
     if (!requireDomainMember(db, id, query.group_id, reply)) return reply;
+
+    // Optional required level: hard filter on the member's level_cap (NULL → L1)
+    let requiredLevel: DataLevel | undefined;
+    if (query.required_level !== undefined) {
+      if (!isDataLevel(query.required_level)) {
+        return reply.status(400).send({ error: 'required_level must be L1, L2, or L3' });
+      }
+      requiredLevel = query.required_level;
+    }
 
     // Parse required capabilities (comma-separated; empty or absent → [])
     const required: string[] = query.capabilities
@@ -226,6 +263,7 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
       group_id: string;
       group_name: string;
       capabilities: string[];
+      level_cap: DataLevel;
       reputation: number;
       joined_at: number;
     }> = [];
@@ -234,10 +272,13 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
       // Subset match: required ⊆ declared (empty required matches every member)
       const matches = required.length === 0 || required.every((c) => declared.includes(c));
       if (!matches) continue;
+      const levelCap = (m.level_cap ?? 'L1') as DataLevel;
+      if (requiredLevel && LEVEL_ORDER[levelCap] < LEVEL_ORDER[requiredLevel]) continue;
       results.push({
         group_id: m.group_id,
         group_name: m.group_name,
         capabilities: declared,
+        level_cap: levelCap,
         reputation: getDomainReputation(db, id, m.group_id),
         joined_at: m.joined_at,
       });
@@ -249,6 +290,7 @@ export async function registerDomainCapabilityRoutes(app: FastifyInstance): Prom
       group_id: r.group_id,
       group_name: r.group_name,
       capabilities: r.capabilities,
+      level_cap: r.level_cap,
       reputation: r.reputation,
       flagged: getConsecutiveRejections(db, id, r.group_id) >= MAX_CONSECUTIVE_REJECTIONS,
     }));

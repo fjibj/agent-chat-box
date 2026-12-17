@@ -70,6 +70,7 @@ describe('IDSD-S2: Capability declaration & listing', () => {
       group_id: group.id,
       group_name: 'Guild A',
       capabilities: ['code', 'review', 'test'],
+      level_cap: 'L1',
     });
   });
 

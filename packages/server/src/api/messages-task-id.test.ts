@@ -325,7 +325,7 @@ describe('Message task_id — schema migration to v15', () => {
       migrate(db);
 
       const versionResult = db.exec('PRAGMA user_version');
-      expect(versionResult[0].values[0][0]).toBe(15);
+      expect(versionResult[0].values[0][0]).toBe(16);
 
       const columns = db.exec('PRAGMA table_info(messages)')[0].values.map((v) => String(v[1]));
       expect(columns).toContain('task_id');
@@ -341,7 +341,7 @@ describe('Message task_id — schema migration to v15', () => {
 
       // Re-running the migration is a harmless no-op
       expect(() => migrate(db)).not.toThrow();
-      expect(db.exec('PRAGMA user_version')[0].values[0][0]).toBe(15);
+      expect(db.exec('PRAGMA user_version')[0].values[0][0]).toBe(16);
 
       resetDatabase();
     }
@@ -372,7 +372,7 @@ describe('Message task_id — schema migration to v15', () => {
     expect(() => migrate(db)).not.toThrow();
 
     const versionResult = db.exec('PRAGMA user_version');
-    expect(versionResult[0].values[0][0]).toBe(15);
+    expect(versionResult[0].values[0][0]).toBe(16);
     const columns = db.exec('PRAGMA table_info(messages)')[0].values.map((v) => String(v[1]));
     expect(columns.filter((c) => c === 'task_id')).toHaveLength(1);
   });

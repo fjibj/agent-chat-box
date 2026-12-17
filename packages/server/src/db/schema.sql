@@ -1,5 +1,5 @@
 -- Agent Chat Box Database Schema
--- Version: 15
+-- Version: 16
 
 -- Teams table
 CREATE TABLE IF NOT EXISTS teams (
@@ -215,6 +215,7 @@ CREATE TABLE IF NOT EXISTS federation_task_index (
   group_id TEXT REFERENCES groups(id) ON DELETE CASCADE,
   source_team_id TEXT REFERENCES teams(id),
   required_labels TEXT,
+  required_level TEXT,
   status TEXT DEFAULT 'open' CHECK(status IN ('open','claimed','completed','expired')),
   claimed_by_team_id TEXT REFERENCES teams(id),
   claimed_at INTEGER,
@@ -247,6 +248,7 @@ CREATE TABLE IF NOT EXISTS domain_members (
   group_id TEXT REFERENCES groups(id) ON DELETE CASCADE,
   role TEXT DEFAULT 'member' CHECK(role IN ('owner','member')),
   capabilities TEXT DEFAULT '[]',
+  level_cap TEXT,
   joined_at INTEGER DEFAULT (unixepoch()),
   PRIMARY KEY (domain_id, group_id)
 );
@@ -297,7 +299,7 @@ CREATE TABLE IF NOT EXISTS privacy_settings (
   updated_at INTEGER NOT NULL
 );
 
-PRAGMA user_version = 15;
+PRAGMA user_version = 16;
 
 -- FTS5 not available in sql.js WASM build
 -- Full-text search will use LIKE queries or external search module

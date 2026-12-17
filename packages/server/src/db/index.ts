@@ -119,11 +119,11 @@ export function migrate(db: DatabaseWrapper): void {
   if (version === 0) {
     const schema = fs.readFileSync(SCHEMA_PATH, 'utf-8');
     db.exec(schema);
-    // schema.sql already contains the latest schema (v15) and sets user_version
+    // schema.sql already contains the latest schema (v16) and sets user_version
     // but we explicitly set it here as a safeguard
-    db.run('PRAGMA user_version = 15');
-    version = 15;
-    console.log('[db] Schema v15 created');
+    db.run('PRAGMA user_version = 16');
+    version = 16;
+    console.log('[db] Schema v16 created');
   } else if (version === 1) {
     // v1 → v2: add sender_name column to messages
     db.run('ALTER TABLE messages ADD COLUMN sender_name TEXT');
@@ -560,6 +560,31 @@ export function migrate(db: DatabaseWrapper): void {
     db.run('PRAGMA user_version = 15');
     version = 15;
     console.log('[db] Migrated schema to v15 (message task_id)');
+  }
+
+  if (version <= 15) {
+    // v15 → v16: add level columns for domain capability caps and federation tasks
+    console.log('[db] Migrating v15 → v16 (level matching)...');
+
+    // Add level_cap to domain_members only if the table exists and the column is missing
+    const domainMembersInfo = db.exec(`PRAGMA table_info(domain_members)`);
+    const domainMemberColumns =
+      domainMembersInfo.length > 0 ? domainMembersInfo[0].values.map((row) => String(row[1])) : [];
+    if (domainMemberColumns.length > 0 && !domainMemberColumns.includes('level_cap')) {
+      db.exec(`ALTER TABLE domain_members ADD COLUMN level_cap TEXT;`);
+    }
+
+    // Add required_level to federation_task_index only if the table exists and the column is missing
+    const federationIndexInfo = db.exec(`PRAGMA table_info(federation_task_index)`);
+    const federationIndexColumns =
+      federationIndexInfo.length > 0 ? federationIndexInfo[0].values.map((row) => String(row[1])) : [];
+    if (federationIndexColumns.length > 0 && !federationIndexColumns.includes('required_level')) {
+      db.exec(`ALTER TABLE federation_task_index ADD COLUMN required_level TEXT;`);
+    }
+
+    db.run('PRAGMA user_version = 16');
+    version = 16;
+    console.log('[db] Migrated schema to v16 (level matching)');
   }
 }
 

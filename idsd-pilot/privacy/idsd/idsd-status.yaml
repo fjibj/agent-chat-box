@@ -252,6 +252,28 @@ phases:
     notes: |
       两条 E2E 场景在 slice9-v1 那轮（124 场景）中均已 PASS：ui-e2e-privacy-enforce-deny、
       ui-e2e-privacy-approval。切片 11 无产品代码改动，故未单跑基线。
+  - name: slice10-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 10：Stage 3 —— 域能力 level_cap、联邦级别匹配、taint 传播。
+      考卷 11 个场景（HTTP inject + 1 个 unit `federation-level-filter.ts`），切片 9 评估时基线 9 挂。
+      构建代理（worker 子会话）盲写，不可见 holdout/。
+      交付：schema v16（domain_members.level_cap / federation_task_index.required_level + 幂等迁移）；
+      domain-capabilities.ts（level_cap 声明/回传、discover required_level 硬过滤）；
+      hub.ts indexGroupTask 第五参 requiredLevel + poll level_cap 过滤；group-tasks.ts 建索引前分类；
+      gateway.ts taskId 继承任务级别/taint，messages.ts 与 handler.ts 传 taskId；
+      新增 domain-level-cap / taint-propagation / federation-level 三个测试文件（15 例）。
+      worker 申报：schema 版本引脚 15→16 共 9 处；另有 domain-capabilities.test.ts TC-S2-001
+      整对象断言补 `level_cap: 'L1'`（契约要求 GET capabilities 返回 level_cap 的直接结果，已认可）。
+  - name: slice10-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice10-v1：124/124（100%）一次通过（含切片 11 的 2 条 Playwright E2E）。
+      基线门禁 test/typecheck 均 true；考官复核 lint 0 errors / 54 warnings。
 
 version_tags:
   - slice0-sanity
@@ -273,3 +295,4 @@ version_tags:
   - slice8-v1
   - slice9-baseline
   - slice9-v1
+  - slice10-v1

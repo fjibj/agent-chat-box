@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import crypto from 'crypto';
 import yaml from 'js-yaml';
-import { MSG } from '@agent-chat-box/shared';
+import { MSG, classifyText } from '@agent-chat-box/shared';
 import { getDatabase } from '../db/index.js';
 import { checkThreshold } from '../modules/reputation.js';
 import { gateTaskClaim } from '../modules/privacy/task-gate.js';
@@ -74,6 +74,9 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
     const taskId = crypto.randomUUID();
     const now = Math.floor(Date.now() / 1000);
     const nowMs = Date.now();
+    const requiredLevel = classifyText(
+      body.title.trim() + '\n' + (body.description || ''),
+    ).level;
 
     try {
       // Create task
@@ -108,7 +111,7 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
 
       // Index task in federation queue for cross-team poll
       try {
-        indexGroupTask(taskId, gid, body.source_team_id, body.required_capabilities || []);
+        indexGroupTask(taskId, gid, body.source_team_id, body.required_capabilities || [], requiredLevel);
       } catch (err) {
         console.warn('[group-tasks] Failed to index group task in federation queue:', (err as Error).message);
       }
@@ -119,6 +122,7 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
         group_id: gid,
         source_team_id: body.source_team_id,
         status: 'pending',
+        required_level: requiredLevel,
         created_at: nowMs,
       });
     } catch (err) {

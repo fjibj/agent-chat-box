@@ -602,11 +602,14 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
   }
 
   // Shared privacy gateway: classify, tag and audit; enforce mode may redact or block.
+  const taskId =
+    typeof data.task_id === 'string' && data.task_id.trim().length > 0 ? data.task_id : undefined;
   const gateway = gateMessageOutbound({
     channelId: data.channel_id,
     content: data.content,
     senderId,
     senderKind,
+    taskId,
   });
 
   if (gateway.decision === 'deny') {
@@ -634,7 +637,7 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     replyTo: data.reply_to,
     attachments: data.attachments,
     privacy: gateway.privacy,
-    taskId: typeof data.task_id === 'string' ? data.task_id : undefined,
+    taskId,
   });
 
   // Send ack to sender

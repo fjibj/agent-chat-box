@@ -463,3 +463,35 @@
 
 ## 考官备注
 - 设计文档 6.3 场景 1 写的是「发 L3 消息 → 弹审批 → 批准 → 放行」，现实现里聊天消息超限直接 deny，审批流在跨团队领单；E2E 按实际行为写，没为对文档改实现。
+
+---
+
+# Checkpoint: 隐私计算切片 10 —— Stage 3 域能力 level_cap / 联邦级别匹配 / taint 传播
+
+## 版本标签
+- slice10-v1：构建代理交卷版本；全部 124 个场景一次过（含切片 11 的 2 条 E2E）
+- 基线：切片 9 代码上 115/124（切片 10 的 9 个待实现场景挂，已在 slice9-v1 记录）
+
+## 完成期望
+- ✅ schema v16：`domain_members.level_cap TEXT`、`federation_task_index.required_level TEXT`（NULL 等价 L1），`if (version <= 15)` 幂等迁移。
+- ✅ `POST/GET /api/domains/:id/capabilities`：可选 `level_cap`（非法 400 `level_cap must be L1, L2, or L3` 不写入；未给保持原值）；返回项带 `level_cap`（NULL→L1）。
+- ✅ `GET /api/domains/:id/discover`：可选 `required_level`（非法 400 同文案；给了硬过滤 `LEVEL_ORDER[level_cap] >= LEVEL_ORDER[required_level]`）；返回项带 `level_cap`。
+- ✅ `indexGroupTask` 第五参 `requiredLevel`（默认 `'L1'`）写 `required_level`；`POST /api/groups/:gid/tasks` 按 `classifyText(title + '\n' + description)` 得出级别，201 响应带 `required_level`。
+- ✅ `GET /api/federation/poll`：可选 `level_cap`（非法 400；给了只返回 `required_level <= level_cap`）；返回项带 `requiredLevel`。
+- ✅ taint 传播：带 `task_id` 的消息继承 `level = max(正文, 任务)` 与 `taint = 正文 ∪ 任务`（正文在前去重），继承后级别参与 allow/redact/deny 与审计 `level`；`entity_counts`/`payload_hash` 仍只算正文；任务不存在不继承。
+
+## 验证结果
+- 基线门禁：`npm test` ✓（根 115 / server 448 / web 87）、`npm run typecheck` ✓；考官复核 `npm run lint` 0 errors / 54 warnings。
+- **Holdout 评估：slice10-v1 → 124/124（100%）一次通过**。
+
+## 交付物
+- `packages/server/src/db/{schema.sql,index.ts}` —— schema v16。
+- `packages/server/src/api/domain-capabilities.ts`、`api/group-tasks.ts`、`api/messages.ts`、`ws/handler.ts`。
+- `packages/server/src/federation/hub.ts` —— `indexGroupTask(…, requiredLevel)`、poll `level_cap` 过滤。
+- `packages/server/src/modules/privacy/gateway.ts` —— `taskId` 继承级别与 taint。
+- 新增测试：`api/domain-level-cap.test.ts`（5）、`modules/privacy/taint-propagation.test.ts`（7）、`federation/federation-level.test.ts`（3）。
+- 版本引脚 15→16 共 9 处（`test-helpers.ts` 1、`api/domains.test.ts` 2、`modules/privacy/privacy-migration.test.ts` 1、`mode-and-approvals.test.ts` 2、`messages-task-id.test.ts` 3）。
+
+## 考官备注
+- worker 申报的越红线改动：除版本引脚外，`api/domain-capabilities.test.ts` TC-S2-001 整对象 `toEqual` 补了 `level_cap: 'L1'`——契约 B 要求 GET capabilities 每项返回 `level_cap`，不改该断言必挂，属机械补新字段，已认可。
+- 未做（intent 明定为非目标）：域级消息转发与跨域 taint 扩散、`domain-collab.ts` 任务级别推导、`task-gate.ts` 改动。

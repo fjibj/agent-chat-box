@@ -4,7 +4,8 @@
 import { WebSocket } from 'ws';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import crypto from 'crypto';
-import { MSG } from '@agent-chat-box/shared';
+import { LEVEL_ORDER, MSG, isDataLevel } from '@agent-chat-box/shared';
+import type { DataLevel } from '@agent-chat-box/shared';
 import { getDatabase } from '../db/index.js';
 import { broadcastToTeam } from '../ws/handler.js';
 import {
@@ -481,9 +482,18 @@ export async function registerFederationHubRoutes(app: FastifyInstance): Promise
 
   // GET /api/federation/poll — Runner pulls available tasks
   app.get('/api/federation/poll', async (request: FastifyRequest, reply: FastifyReply) => {
-    const query = request.query as { team_id?: string; labels?: string };
+    const query = request.query as { team_id?: string; labels?: string; level_cap?: string };
     if (!query.team_id) {
       return reply.status(400).send({ error: 'team_id is required' });
+    }
+
+    // Optional runner level cap: only return tasks with required_level <= level_cap
+    let levelCap: DataLevel | undefined;
+    if (query.level_cap !== undefined) {
+      if (!isDataLevel(query.level_cap)) {
+        return reply.status(400).send({ error: 'level_cap must be L1, L2, or L3' });
+      }
+      levelCap = query.level_cap;
     }
 
     const db = getDatabase();
@@ -497,7 +507,7 @@ export async function registerFederationHubRoutes(app: FastifyInstance): Promise
 
     // Query open tasks for this group
     const stmt = db.prepare(
-      `SELECT id, task_id, required_labels, source_team_id, created_at
+      `SELECT id, task_id, required_labels, required_level, source_team_id, created_at
        FROM federation_task_index
        WHERE group_id = ? AND status = 'open'
        ORDER BY created_at DESC LIMIT 50`,
@@ -508,20 +518,30 @@ export async function registerFederationHubRoutes(app: FastifyInstance): Promise
       id: string;
       task_id: string;
       required_labels: string | null;
+      required_level: string | null;
       source_team_id: string;
       created_at: number;
     }
 
-    const tasks: Array<{ taskId: string; title: string; requiredLabels: string[]; sourceTeamId: string; createdAt: number }> = [];
+    const tasks: Array<{
+      taskId: string;
+      title: string;
+      requiredLabels: string[];
+      requiredLevel: DataLevel;
+      sourceTeamId: string;
+      createdAt: number;
+    }> = [];
 
     while (stmt.step()) {
       const row = stmt.getAsObject() as unknown as TaskRow;
       const requiredLabels: string[] = row.required_labels ? JSON.parse(row.required_labels) : [];
+      const requiredLevel = (row.required_level ?? 'L1') as DataLevel;
 
       // Label subset match: requiredLabels ⊆ agentLabels
       // If runner has no agents yet (empty labels), show all tasks for discovery
       const matches = agentLabels.length === 0 || requiredLabels.length === 0 || requiredLabels.every((r) => agentLabels.includes(r));
-      if (matches) {
+      const levelMatches = !levelCap || LEVEL_ORDER[requiredLevel] <= LEVEL_ORDER[levelCap];
+      if (matches && levelMatches) {
         // Fetch task title
         const titleStmt = db.prepare('SELECT title FROM tasks WHERE id = ?');
         titleStmt.bind([row.task_id]);
@@ -536,6 +556,7 @@ export async function registerFederationHubRoutes(app: FastifyInstance): Promise
           taskId: row.task_id,
           title,
           requiredLabels,
+          requiredLevel,
           sourceTeamId: row.source_team_id,
           createdAt: row.created_at,
         });
@@ -612,13 +633,14 @@ export function indexGroupTask(
   groupId: string,
   sourceTeamId: string,
   requiredLabels: string[],
+  requiredLevel: DataLevel = 'L1',
 ): void {
   const db = getDatabase();
   const id = crypto.randomUUID();
   db.run(
-    `INSERT INTO federation_task_index (id, task_id, group_id, source_team_id, required_labels, status, created_at)
-     VALUES (?, ?, ?, ?, ?, 'open', ?)`,
-    [id, taskId, groupId, sourceTeamId, JSON.stringify(requiredLabels), Date.now()],
+    `INSERT INTO federation_task_index (id, task_id, group_id, source_team_id, required_labels, required_level, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'open', ?)`,
+    [id, taskId, groupId, sourceTeamId, JSON.stringify(requiredLabels), requiredLevel, Date.now()],
   );
   db.save();
 

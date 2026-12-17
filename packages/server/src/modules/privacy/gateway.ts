@@ -1,5 +1,6 @@
 import { LEVEL_ORDER, classifyText, maxLevel } from '@agent-chat-box/shared';
-import type { DataLevel, PrivacyLabel, PrivacyRedaction } from '@agent-chat-box/shared';
+import type { DataLevel, EntityType, PrivacyLabel, PrivacyRedaction } from '@agent-chat-box/shared';
+import { getDatabase } from '../../db/index.js';
 import { createDefaultPrivacyPolicy, loadGroupPrivacyPolicy } from './policy.js';
 import { hashPayload, writePrivacyAudit } from './audit.js';
 import { redactText } from './redact.js';
@@ -31,6 +32,7 @@ export interface MessageGatewayInput {
   content: string;
   senderId?: string;
   senderKind?: string;
+  taskId?: string;
 }
 
 export interface MessageGatewayResult {
@@ -62,14 +64,44 @@ export function gateMessageOutbound(input: MessageGatewayInput): MessageGatewayR
   const policy = groupId ? loadGroupPrivacyPolicy(groupId) : createDefaultPrivacyPolicy();
 
   const classification = classifyText(input.content);
-  const level = maxLevel(policy.default_level, classification.level);
+  let level = maxLevel(policy.default_level, classification.level);
+  const taint: EntityType[] = [...classification.taint];
+  let inheritedLevel: DataLevel = 'L1';
+
+  // Inherit the level and taint of the referenced task when it exists.
+  const taskId = input.taskId?.trim();
+  if (taskId) {
+    try {
+      const db = getDatabase();
+      const taskStmt = db.prepare('SELECT title, description FROM tasks WHERE id = ?');
+      taskStmt.bind([taskId]);
+      if (taskStmt.step()) {
+        const taskRow = taskStmt.getAsObject() as {
+          title: string | null;
+          description: string | null;
+        };
+        const taskClass = classifyText(
+          (taskRow.title ?? '') + '\n' + (taskRow.description ?? ''),
+        );
+        inheritedLevel = maxLevel(inheritedLevel, taskClass.level);
+        level = maxLevel(level, taskClass.level);
+        for (const t of taskClass.taint) {
+          if (!taint.includes(t)) taint.push(t);
+        }
+      }
+      taskStmt.free();
+    } catch {
+      // Task lookup unavailable: fall back to the body classification only.
+    }
+  }
+
   const actorId = input.senderId || 'anonymous';
   const payloadHash = hashPayload(input.content);
 
   if (mode !== 'enforce') {
     const privacy: PrivacyLabel = {
       level,
-      taint: classification.taint,
+      taint,
       redacted: false,
       policyId,
     };
@@ -93,7 +125,7 @@ export function gateMessageOutbound(input: MessageGatewayInput): MessageGatewayR
   if (LEVEL_ORDER[level] <= LEVEL_ORDER[policy.max_inbound_level]) {
     const privacy: PrivacyLabel = {
       level,
-      taint: classification.taint,
+      taint,
       redacted: false,
       policyId,
     };
@@ -116,12 +148,12 @@ export function gateMessageOutbound(input: MessageGatewayInput): MessageGatewayR
   // Over the limit: try to redact down to the allowed level when the policy permits it.
   if (policy.outbound.auto_redact) {
     const redacted = redactText(input.content, policy.outbound.entities, policy.outbound.mode);
-    const levelAfter = classifyText(redacted.content).level;
+    const levelAfter = maxLevel(classifyText(redacted.content).level, inheritedLevel);
 
     if (LEVEL_ORDER[levelAfter] <= LEVEL_ORDER[policy.max_inbound_level]) {
       const privacy: PrivacyLabel = {
         level,
-        taint: classification.taint,
+        taint,
         redacted: true,
         redactions: redacted.redactions,
         policyId,
