@@ -115,6 +115,29 @@ phases:
       boundary 23（含前序 56 个回归）。基线门禁 test/typecheck 均 true。
       对比 slice4-baseline 56/69（13 个 daemon 场景失败）。
 
+  - name: slice5-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 5：隐私前端（消息级别徽标 / GroupPage 隐私折叠面板 / 隐私审计页 + /privacy 路由）。
+      考卷 10 个新场景（均为组件渲染检查）；评估器新增 check.web：把 holdout/web/*.test.tsx
+      临时拷到 packages/web/src/__holdout__/ 用 web 包自己的 vitest 跑，跑完删除。
+      空实现基线 slice5-baseline：69/79（10 个 UI 场景失败，前序 69 个全绿）。
+      构建代理交付：PrivacyBadge.tsx / PrivacyAuditPage.tsx，改 MessageBubble / MessageList /
+      GroupsPage / App；新增 4 个前端测试文件（22 例）。
+      门禁：npm test 586（根 106 + server 404 + web 76）、typecheck、lint 0 errors / 54 warnings、
+      quality:gates 3/3。
+
+  - name: slice5-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice5-v1：79/79（100%）一次通过——success 34、failure 19、
+      boundary 26（含前序 69 个回归）。基线门禁 test/typecheck 均 true。
+      对比 slice5-baseline 69/79（10 个 UI 场景失败）。
+
 version_tags:
   - slice0-sanity
   - slice1-baseline
@@ -125,3 +148,5 @@ version_tags:
   - slice3-v1
   - slice4-baseline
   - slice4-v1
+  - slice5-baseline
+  - slice5-v1

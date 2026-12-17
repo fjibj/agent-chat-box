@@ -32,8 +32,15 @@
  *       "bodyNotContains": ["..."]          // 响应原始文本里绝不能出现的片段（防原文泄漏）
  *     },
  *     "capture": { "groupId": "id", "channelId": "channel_id" }  // 匹配通过后按点路径捕获变量
- *     "delayMs": 1100                       // 可选：执行前先等一下（测时间排序用）
+ *     "delayMs": 1100,                      // 可选：执行前先等一下（测时间排序用）
+ *     "unit": "xxx.ts"                      // 可选：改为运行 holdout/units/xxx.ts（daemon / 模块级断言）
  *   }
+ *
+ * web 检查（前端组件）：
+ *   { "name": "...", "web": "xxx.test.tsx" }
+ *   把 holdout/web/xxx.test.tsx 临时拷到 packages/web/src/__holdout__/ 下，
+ *   在 packages/web 目录里跑 `npx vitest run src/__holdout__/xxx.test.tsx`，
+ *   然后删掉临时文件（vitest 的 jsdom + testing-library 环境）。
  *
  * json 匹配器（部分匹配：只检查列出的字段；对象默认部分匹配）：
  *   字面值          → 严格相等
@@ -67,6 +74,17 @@ const PROJECT_ROOT = path.resolve(__dirname, '..', '..', '..');
 const holdoutDir = __dirname;
 const resultsDir = path.join(holdoutDir, 'results');
 const SCENARIO_CATEGORIES = ['success', 'failure', 'boundary'];
+const WEB_DIR = path.join(PROJECT_ROOT, 'packages', 'web');
+const WEB_HOLDOUT_DIR = path.join(WEB_DIR, 'src', '__holdout__');
+
+/** Remove the temporary web holdout directory (stale files would leak into `npm test`). */
+function cleanupWebHoldout(): void {
+  try {
+    fs.rmSync(WEB_HOLDOUT_DIR, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}
 
 // ---- 必须在导入 server 模块之前设置（DATA_DIR 在模块加载时读取） ----
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'idsd-holdout-'));
@@ -249,6 +267,41 @@ async function runUnitCheck(
   }
 }
 
+/**
+ * Run a component test from holdout/web inside the web package's own vitest
+ * environment. The test file is copied into packages/web/src/__holdout__ for the
+ * duration of the run and removed afterwards.
+ */
+function runWebCheck(check: Record<string, any>, name: string) {
+  const srcFile = path.join(holdoutDir, 'web', String(check.web));
+  if (!fs.existsSync(srcFile)) {
+    return { name, pass: false, detail: `web check not found: ${check.web}` };
+  }
+  const base = path.basename(srcFile);
+  const dest = path.join(WEB_HOLDOUT_DIR, base);
+  try {
+    fs.mkdirSync(WEB_HOLDOUT_DIR, { recursive: true });
+    fs.copyFileSync(srcFile, dest);
+    const rel = `src/__holdout__/${base}`;
+    execSync(`npx vitest run ${rel} --reporter=dot`, {
+      cwd: WEB_DIR,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 300_000,
+      encoding: 'utf8',
+    });
+    return { name, pass: true, detail: `vitest passed: ${rel}` };
+  } catch (err: any) {
+    const out = `${err.stdout || ''}\n${err.stderr || ''}`
+      .replace(/\u001b\[[0-9;]*m/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const tail = out.slice(-700);
+    return { name, pass: false, detail: `vitest failed: ${tail || (err as Error).message}` };
+  } finally {
+    cleanupWebHoldout();
+  }
+}
+
 async function runCheck(app: any, check: Record<string, any>, ctx: Record<string, any>) {
   if (typeof check.delayMs === 'number' && check.delayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, check.delayMs));
@@ -256,6 +309,10 @@ async function runCheck(app: any, check: Record<string, any>, ctx: Record<string
   if (typeof check.unit === 'string') {
     const unitName = check.name || `unit ${check.unit}`;
     return runUnitCheck(app, check, ctx, unitName);
+  }
+  if (typeof check.web === 'string') {
+    const webName = check.name || `web ${check.web}`;
+    return runWebCheck(check, webName);
   }
   const method = String(check.method || 'GET').toUpperCase();
   const url = substitute(check.url, ctx);
@@ -333,6 +390,8 @@ async function main() {
     process.exit(1);
   }
   const skipBaseline = args.includes('--skip-baseline');
+  // Drop any leftovers from an interrupted run before the baseline gate runs `npm test`.
+  cleanupWebHoldout();
 
   console.log('='.repeat(56));
   console.log('IDSD Holdout Set Evaluation v2');
@@ -451,6 +510,8 @@ async function main() {
   if (!fs.existsSync(resultsDir)) fs.mkdirSync(resultsDir, { recursive: true });
   const outFile = path.join(resultsDir, `${version}.json`);
   fs.writeFileSync(outFile, JSON.stringify(results, null, 2));
+
+  cleanupWebHoldout();
 
   // 清理临时数据库目录
   resetDatabase();

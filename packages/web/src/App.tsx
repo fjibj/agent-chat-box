@@ -13,6 +13,7 @@ import { GroupsPage } from './pages/GroupsPage';
 import { DomainsPage } from './pages/DomainsPage';
 import { GroupTasksPage } from './pages/GroupTasksPage';
 import { AuthorizationsPage } from './pages/AuthorizationsPage';
+import { PrivacyAuditPage } from './pages/PrivacyAuditPage';
 import { requestNotificationPermission, setNavigationCallback, notifyTaskComplete, notifyMention } from './utils/notifications';
 
 // Name prompt modal
@@ -193,6 +194,7 @@ export default function App() {
               <NavLink to="/domains">Domains</NavLink>
               <NavLink to="/authorizations">Authorizations</NavLink>
               <NavLink to="/agents">Agents</NavLink>
+              <NavLink to="/privacy">Privacy</NavLink>
               <NavLink to="/settings">Settings</NavLink>
             </nav>
           </div>
@@ -208,6 +210,7 @@ export default function App() {
             <Route path="/domains" element={<DomainsPage />} />
             <Route path="/authorizations" element={<AuthorizationsPage wsMessages={messages} />} />
             <Route path="/agents" element={<AgentsPage />} />
+            <Route path="/privacy" element={<PrivacyAuditPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Routes>
         </main>

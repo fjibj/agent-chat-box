@@ -232,3 +232,58 @@
 - 切片 5：前端徽标 / 隐私面板 / 审计页。
 - `message.new` 的 taskId 传递：若要让聊天通道的入站消息也按任务还原，需要 server 侧在消息载荷补 taskId（设计文档未要求，记为待议）。
 - 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
+
+---
+
+# Checkpoint: 隐私计算切片 5 —— 隐私前端（消息级别徽标 / 群隐私面板 / 审计页）
+
+## 版本标签
+- slice5-v1：构建代理交卷版本，**holdout 79/79（100%）一次通过**（含前序 69 个回归）
+- slice5-baseline：切片 4 代码上的基线 69/79（10 个 UI 场景失败，前序 69 个全绿）
+
+## 完成期望
+
+### 成功场景（6）
+- ✅ 消息级别徽标：`MessageBubble` 传 `privacy` → `privacy-badge` 文本/`data-level` 为级别，L1 `bg-gray-600` / L2 `bg-yellow-600` / L3 `bg-red-600`；`redacted: true` 多出 `privacy-redacted`；agent 气泡的 `BOT` 标旁同样有徽标。
+- ✅ 消息列表透传：`MessageList` 历史接口返回带 `privacy` 的消息与 WS `message.new` 推来的带 `privacy` 消息都在气泡上出徽标，不带标签的无徽标。
+- ✅ 群隐私面板加载与保存：默认折叠（页面仍只有 1 个 combobox、没有隐私请求）→ 点 `Privacy` 展开 → `GET /api/groups/g-1/privacy` 回填四个控件 → 修改后 `PUT`，body 隐私字段是新值、`outbound.entities` / `logging` / `capability_levels` / `model_tier` 原样保留；状态行 `Privacy saved`。
+- ✅ 审计页列表：挂载请求不带 decision 参数；行上 `data-decision` / `data-level`、行内 level / decision / reason / channel / entities（`PHONE:1`，空为 `none`）/ hash 前 8 位（空为 `-`）均对；多实体 `PHONE:1 ID_CARD:2`。
+- ✅ 审计页过滤与刷新：改为 `deny` → 请求 `/api/privacy/audit?decision=deny` 且只剩 deny 行；改回 `all` → 请求不带查询串、两条回来；`Refresh` 按当前过滤再拉一次。
+- ✅ 审计页路由：`App` 导航有 `Privacy` 链接（href `/privacy`），点进去出现 `Privacy Audit` 标题且审计页挂载。
+
+### 失败场景（1）
+- ✅ 审计请求失败（reject 或 `ok:false` 500）→ 显示 `audit-error`（`Failed to load privacy audit`），无 `audit-row`，不崩溃。
+
+### 边界场景（3）
+- ✅ 无标签不显示徽标：human / agent 不传 `privacy` 时无 `privacy-badge`；`system` 即使传了 `privacy` 也不渲染徽标；`PrivacyBadge` 不传 `redacted` 时无 redacted 标。
+- ✅ 群隐私保存失败：`PUT` 400 → 状态行 `Failed to save privacy`，下拉仍为已改的 L3。
+- ✅ 审计页空态：`records: []` → `audit-empty`（`No privacy audit records`），无行、无错误态。
+
+## 验证结果
+- 基线门禁（评估器内置）：`npm test` ✅、`npm run typecheck` ✅；考官复核 `npm run lint` 0 errors / 54 存量 warnings、`npm run quality:gates` 3/3 ✅。
+- 构建代理自测新增 4 个前端测试文件（22 例）；web 54 → 76，合计 586 条全绿（根 106、server 404、web 76），既有 54 条 web 测试一条未改。
+- **Holdout 评估：slice5-v1 79/79（100%）** —— success 34、failure 19、boundary 26（含前序 69 个回归）。
+- 对比：slice5-baseline 69/79 → 实现补齐后 79/79。
+
+## 交付物
+- `packages/web/src/components/PrivacyBadge.tsx` — 级别徽标（`data-testid="privacy-badge"`、`data-level`、color token、`privacy-redacted`）。
+- `packages/web/src/components/MessageBubble.tsx` — 新增可选 `privacy`，human/agent 在名字行渲染徽标，system 不渲染。
+- `packages/web/src/components/MessageList.tsx` — 透传 `msg.privacy`；历史与 WS 消息改为按 id 去重合并（修了历史返回晚到会覆盖先到 WS 消息的旧竞态）。
+- `packages/web/src/pages/GroupsPage.tsx` — Contract 下方默认折叠的 `Privacy` 面板：首次展开 GET 策略，四控件可编辑，PUT 保存保留其余字段，切换群重置。
+- `packages/web/src/pages/PrivacyAuditPage.tsx` — 审计列表 + decision 过滤 + Refresh + 空态/错误态。
+- `packages/web/src/App.tsx` — `/privacy` 路由与 `Privacy` 导航链接。
+- `idsd-pilot/privacy/holdout/evaluate.ts` — 新增 `check.web`：把 `holdout/web/*.test.tsx` 临时拷到 `packages/web/src/__holdout__/` 用 web 包 vitest 跑，跑完（含异常路径与启动清理）删除临时目录。
+- `idsd-pilot/privacy/holdout/web/*.test.tsx` — 10 个组件测试（对应 10 个场景 md）。
+- `.gitignore` — 加 `packages/web/src/__holdout__/`。
+
+## 考官备注
+- 设计文档里的两项前端改动**明确未做**并在 Intent 里写了理由：SettingsPage 的「隐私模块开关」（`PRIVACY_MODE` 是 server 环境变量，要做得先加后端配置 API）、AuthorizationsPage 的「隐私审批 tab」（切片 3 已走标准授权请求，现有页面已能批准）。
+- 设计文档说隐私面板在「契约编辑区」，实际做成 Contract 下方的折叠区块：因为现有 `TC-G023-005` 用 `getByRole('combobox')` 取唯一契约下拉框，折叠前不得多出 `<select>` 或 fetch——折叠面板同时满足设计意图与既有测试。
+- 构建代理自定：`privacy-redacted` 作徽标根元素的兄弟节点（保证根元素文本恰为级别）；展开即渲染控件占位、GET 返回后回填；加载失败后点 Save 不发送 PUT。
+- 五次评估（slice1~5 v1）均一次过，没有考题问题需要修，也没有实现缺陷返工。
+
+## 遗留事项
+- `message.new` 的 taskId 传递（见切片 4 待议）。
+- `capability_levels` 列表编辑、SettingsPage 模式开关（需后端配置 API）未做。
+- 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
+- 前端尚未做浏览器 E2E（设计文档 6.3 的 Playwright 场景）。

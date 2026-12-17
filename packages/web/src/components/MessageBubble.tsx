@@ -1,3 +1,6 @@
+import type { PrivacyLabel } from '@agent-chat-box/shared';
+import { PrivacyBadge } from './PrivacyBadge';
+
 interface MessageBubbleProps {
   senderId: string;
   senderName?: string;
@@ -5,9 +8,10 @@ interface MessageBubbleProps {
   content: string;
   timestamp: number;
   isOwn?: boolean;
+  privacy?: PrivacyLabel;
 }
 
-export function MessageBubble({ senderId, senderName, senderKind, content, timestamp, isOwn }: MessageBubbleProps) {
+export function MessageBubble({ senderId, senderName, senderKind, content, timestamp, isOwn, privacy }: MessageBubbleProps) {
   const time = new Date(timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
   const displayName = senderName || senderId;
 
@@ -42,6 +46,9 @@ export function MessageBubble({ senderId, senderName, senderKind, content, times
             <span className="ml-1.5 text-[10px] px-1 py-0.5 rounded bg-blue-900/50 text-blue-300">
               BOT
             </span>
+          )}
+          {privacy && (
+            <PrivacyBadge level={privacy.level} redacted={privacy.redacted} />
           )}
         </div>
 

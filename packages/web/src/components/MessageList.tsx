@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { MessageBubble } from './MessageBubble';
-import type { WSMessage } from '@agent-chat-box/shared';
+import type { WSMessage, PrivacyLabel } from '@agent-chat-box/shared';
 
 interface Message {
   id: string;
@@ -10,6 +10,7 @@ interface Message {
   senderKind: 'human' | 'agent' | 'system';
   content: string;
   createdAt: number;
+  privacy?: PrivacyLabel;
 }
 
 interface MessageListProps {
@@ -29,7 +30,14 @@ export function MessageList({ channelId, wsMessages, clientId, onClear }: Messag
     fetch(`/api/channels/${channelId}/messages?limit=50`)
       .then(res => res.json())
       .then(data => {
-        setMessages(data.messages || []);
+        const history: Message[] = data.messages || [];
+        // Merge with messages that arrived over WebSocket before history resolved,
+        // while dropping anything left over from a previously selected channel.
+        setMessages(prev => {
+          const historyIds = new Set(history.map(m => m.id));
+          const pending = prev.filter(m => m.channelId === channelId && !historyIds.has(m.id));
+          return [...history, ...pending];
+        });
         // Scroll to bottom after loading history
         requestAnimationFrame(() => {
           if (containerRef.current) {
@@ -105,6 +113,7 @@ export function MessageList({ channelId, wsMessages, clientId, onClear }: Messag
               content={msg.content}
               timestamp={msg.createdAt}
               isOwn={clientId ? msg.senderId === clientId : false}
+              privacy={msg.privacy}
             />
           ))
         )}

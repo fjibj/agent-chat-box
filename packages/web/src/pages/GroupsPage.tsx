@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { WSMessage } from '@agent-chat-box/shared';
+import type { WSMessage, DataLevel, OutboundMode, PrivacyPolicy } from '@agent-chat-box/shared';
 import { ReputationBadge } from '../components/ReputationBadge';
 
 interface Group {
@@ -37,6 +37,22 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
   const [teamIdInput, setTeamIdInput] = useState(teamId);
   const [error, setError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Privacy policy panel: collapsed by default, fetched only on first expand per group.
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [privacyPolicy, setPrivacyPolicy] = useState<PrivacyPolicy | null>(null);
+  const [privacyLoadedFor, setPrivacyLoadedFor] = useState<string | null>(null);
+  const [privacyStatus, setPrivacyStatus] = useState('');
+  const [privacyForm, setPrivacyForm] = useState<{
+    default_level: DataLevel;
+    max_inbound_level: DataLevel;
+    auto_redact: boolean;
+    mode: OutboundMode;
+  }>({
+    default_level: 'L1',
+    max_inbound_level: 'L1',
+    auto_redact: false,
+    mode: 'placeholder',
+  });
   const debounceRef = useRef<number | null>(null);
 
   const fetchGroups = useCallback(() => {
@@ -86,6 +102,11 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
 
   useEffect(() => {
     if (!selectedGroup) return;
+    // Reset the privacy panel whenever the selected group changes.
+    setPrivacyOpen(false);
+    setPrivacyPolicy(null);
+    setPrivacyLoadedFor(null);
+    setPrivacyStatus('');
     // Fetch full group details (including members) since the list endpoint omits them.
     fetch(`/api/groups/${selectedGroup.id}`)
       .then(r => r.json())
@@ -160,6 +181,70 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
         setError('');
       })
       .catch(err => setError(err.message));
+  };
+
+  const loadPrivacy = (groupId: string) => {
+    setPrivacyLoadedFor(groupId);
+    setPrivacyStatus('');
+    fetch(`/api/groups/${groupId}/privacy`)
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to load privacy');
+        return res.json();
+      })
+      .then((data: { privacy?: PrivacyPolicy }) => {
+        const policy = data?.privacy;
+        if (!policy) throw new Error('Failed to load privacy');
+        setPrivacyPolicy(policy);
+        setPrivacyForm({
+          default_level: policy.default_level,
+          max_inbound_level: policy.max_inbound_level,
+          auto_redact: policy.outbound?.auto_redact ?? false,
+          mode: policy.outbound?.mode ?? 'placeholder',
+        });
+      })
+      .catch(() => setPrivacyStatus('Failed to load privacy'));
+  };
+
+  const togglePrivacy = () => {
+    if (!selectedGroup) return;
+    const next = !privacyOpen;
+    setPrivacyOpen(next);
+    if (next && privacyLoadedFor !== selectedGroup.id) {
+      loadPrivacy(selectedGroup.id);
+    }
+  };
+
+  const savePrivacy = () => {
+    if (!selectedGroup) return;
+    if (!privacyPolicy) {
+      setPrivacyStatus('Failed to save privacy');
+      return;
+    }
+    // Preserve every field read from the server; only the form fields are overridden.
+    const updated: PrivacyPolicy = {
+      ...privacyPolicy,
+      default_level: privacyForm.default_level,
+      max_inbound_level: privacyForm.max_inbound_level,
+      outbound: {
+        ...(privacyPolicy.outbound || { auto_redact: false, entities: [], mode: 'placeholder' }),
+        auto_redact: privacyForm.auto_redact,
+        mode: privacyForm.mode,
+      },
+    };
+    fetch(`/api/groups/${selectedGroup.id}/privacy`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ privacy: updated }),
+    })
+      .then(res => {
+        if (!res.ok) throw new Error('Failed to save privacy');
+        return res.json();
+      })
+      .then((data: { privacy?: PrivacyPolicy }) => {
+        if (data?.privacy) setPrivacyPolicy(data.privacy);
+        setPrivacyStatus('Privacy saved');
+      })
+      .catch(() => setPrivacyStatus('Failed to save privacy'));
   };
 
   const leaveGroup = () => {
@@ -433,6 +518,84 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
                 </div>
                 <button onClick={updateContract} className="px-4 py-2 bg-blue-600 rounded-lg hover:bg-blue-700">Save Contract</button>
               </div>
+            </div>
+
+            {/* Privacy policy panel (collapsed until expanded) */}
+            <div className="mt-6">
+              <button
+                data-testid="privacy-panel-toggle"
+                onClick={togglePrivacy}
+                className={`px-3 py-1.5 rounded-lg text-sm ${privacyOpen ? 'bg-gray-600 hover:bg-gray-500' : 'bg-gray-700 hover:bg-gray-600'}`}
+              >
+                Privacy
+              </button>
+              {privacyOpen && (
+                <div className="mt-3 bg-gray-800 rounded-lg border border-gray-700 p-4 space-y-4">
+                  <div>
+                    <label className="text-sm text-gray-400 block mb-1">Default Level</label>
+                    <select
+                      data-testid="privacy-default-level"
+                      value={privacyForm.default_level}
+                      onChange={e => setPrivacyForm(prev => ({ ...prev, default_level: e.target.value as DataLevel }))}
+                      className="w-full bg-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="L1">L1</option>
+                      <option value="L2">L2</option>
+                      <option value="L3">L3</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-sm text-gray-400 block mb-1">Max Inbound Level</label>
+                    <select
+                      data-testid="privacy-max-inbound-level"
+                      value={privacyForm.max_inbound_level}
+                      onChange={e => setPrivacyForm(prev => ({ ...prev, max_inbound_level: e.target.value as DataLevel }))}
+                      className="w-full bg-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="L1">L1</option>
+                      <option value="L2">L2</option>
+                      <option value="L3">L3</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      data-testid="privacy-auto-redact"
+                      checked={privacyForm.auto_redact}
+                      onChange={e => setPrivacyForm(prev => ({ ...prev, auto_redact: e.target.checked }))}
+                    />
+                    Auto redact outbound entities
+                  </label>
+                  <div>
+                    <label className="text-sm text-gray-400 block mb-1">Outbound Mode</label>
+                    <select
+                      data-testid="privacy-mode"
+                      value={privacyForm.mode}
+                      onChange={e => setPrivacyForm(prev => ({ ...prev, mode: e.target.value as OutboundMode }))}
+                      className="w-full bg-gray-700 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="placeholder">placeholder</option>
+                      <option value="hash">hash</option>
+                      <option value="drop">drop</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      data-testid="privacy-save"
+                      onClick={savePrivacy}
+                      className="px-4 py-2 bg-blue-600 rounded-lg hover:bg-blue-700"
+                    >
+                      Save Privacy
+                    </button>
+                    <div
+                      data-testid="privacy-status"
+                      className={`text-sm ${privacyStatus === 'Privacy saved' ? 'text-green-400' : 'text-red-400'}`}
+                    >
+                      {privacyStatus}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ) : (
