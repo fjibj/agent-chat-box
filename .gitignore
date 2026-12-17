@@ -21,3 +21,4 @@ playwright-report/
 *.bak
 *.png
 packages/web/src/__holdout__/
+e2e/__holdout__/

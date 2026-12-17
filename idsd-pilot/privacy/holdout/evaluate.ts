@@ -76,11 +76,23 @@ const resultsDir = path.join(holdoutDir, 'results');
 const SCENARIO_CATEGORIES = ['success', 'failure', 'boundary'];
 const WEB_DIR = path.join(PROJECT_ROOT, 'packages', 'web');
 const WEB_HOLDOUT_DIR = path.join(WEB_DIR, 'src', '__holdout__');
+const E2E_HOLDOUT_DIR = path.join(holdoutDir, 'e2e');
+const E2E_DIR = path.join(PROJECT_ROOT, 'e2e');
+const E2E_TMP_DIR = path.join(E2E_DIR, '__holdout__');
 
 /** Remove the temporary web holdout directory (stale files would leak into `npm test`). */
 function cleanupWebHoldout(): void {
   try {
     fs.rmSync(WEB_HOLDOUT_DIR, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Remove the temporary e2e holdout directory (stale specs would leak into `npm run test:e2e`). */
+function cleanupE2EHoldout(): void {
+  try {
+    fs.rmSync(E2E_TMP_DIR, { recursive: true, force: true });
   } catch {
     /* ignore */
   }
@@ -302,6 +314,68 @@ function runWebCheck(check: Record<string, any>, name: string) {
   }
 }
 
+let webBuilt = false;
+
+/** Build the web bundle once so the Playwright webServer serves fresh UI assets. */
+function ensureWebBuild(): { ok: boolean; error?: string } {
+  if (webBuilt) return { ok: true };
+  try {
+    execSync('npm run build:web', {
+      cwd: PROJECT_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 600_000,
+      encoding: 'utf8',
+    });
+    webBuilt = true;
+    return { ok: true };
+  } catch (err: any) {
+    const out = `${err.stdout || ''}\n${err.stderr || ''}`
+      .replace(/\u001b\[[0-9;]*m/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { ok: false, error: out.slice(-500) || (err as Error).message };
+  }
+}
+
+/**
+ * Run a Playwright spec from holdout/e2e inside the repo's existing e2e harness.
+ * The spec is copied into e2e/__holdout__ for the duration of the run and removed afterwards.
+ * Depends on the repo Playwright config (webServer on :3000 serving packages/web/dist).
+ */
+function runE2ECheck(check: Record<string, any>, name: string) {
+  const specName = String(check.e2e);
+  const srcFile = path.join(E2E_HOLDOUT_DIR, specName);
+  if (!fs.existsSync(srcFile)) {
+    return { name, pass: false, detail: `e2e spec not found: ${specName}` };
+  }
+  const build = ensureWebBuild();
+  if (!build.ok) {
+    return { name, pass: false, detail: `build:web failed: ${build.error}` };
+  }
+  const dest = path.join(E2E_TMP_DIR, specName);
+  try {
+    fs.mkdirSync(E2E_TMP_DIR, { recursive: true });
+    fs.copyFileSync(srcFile, dest);
+    const rel = `e2e/__holdout__/${specName}`;
+    execSync(`npx playwright test ${rel} --reporter=line`, {
+      cwd: PROJECT_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 420_000,
+      encoding: 'utf8',
+    });
+    return { name, pass: true, detail: `playwright passed: ${rel}` };
+  } catch (err: any) {
+    const out = `${err.stdout || ''}\n${err.stderr || ''}`
+      .replace(/\u001b\[[0-9;]*m/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const tail = out.slice(-800);
+    return { name, pass: false, detail: `playwright failed: ${tail || (err as Error).message}` };
+  } finally {
+    cleanupE2EHoldout();
+  }
+}
+
 async function runCheck(app: any, check: Record<string, any>, ctx: Record<string, any>) {
   if (typeof check.delayMs === 'number' && check.delayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, check.delayMs));
@@ -313,6 +387,10 @@ async function runCheck(app: any, check: Record<string, any>, ctx: Record<string
   if (typeof check.web === 'string') {
     const webName = check.name || `web ${check.web}`;
     return runWebCheck(check, webName);
+  }
+  if (typeof check.e2e === 'string') {
+    const e2eName = check.name || `e2e ${check.e2e}`;
+    return runE2ECheck(check, e2eName);
   }
   const method = String(check.method || 'GET').toUpperCase();
   const url = substitute(check.url, ctx);
@@ -392,6 +470,7 @@ async function main() {
   const skipBaseline = args.includes('--skip-baseline');
   // Drop any leftovers from an interrupted run before the baseline gate runs `npm test`.
   cleanupWebHoldout();
+  cleanupE2EHoldout();
 
   console.log('='.repeat(56));
   console.log('IDSD Holdout Set Evaluation v2');

@@ -209,6 +209,49 @@ phases:
     notes: |
       holdout 评估 slice8-v1：109/122（切片 8 的 6 个 unit 场景全绿，前序 103 个全绿；
       13 挂为切片 9/10 未实现场景）。基线门禁 test/typecheck 均 true；考官复核 lint 0 errors / 54 warnings。
+  - name: slice9-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 9：群隐私面板 capability_levels 行编辑（仅改 packages/web/src/pages/GroupsPage.tsx）。
+      考卷 4 个 web 场景（回填+编辑+新增、删除下标前移、归一化、空列表）。
+      空实现基线 slice9-baseline：105/122（跑基线时切片 8 已落地，4 个新 web 场景挂）。
+      构建代理（worker 子会话）盲写，不可见 holdout/。
+      交付：CapabilityDraft 草稿态 + normalizeCapabilityLevels（丢空名、trim、NaN→0、夹 [0,1]）；
+      仅展开时渲染的行编辑器（privacy-capability-{name,level,trust,remove}-{i} + privacy-capability-add）；
+      保存写入 privacy.capability_levels；新增 GroupsCapabilityLevels.test.tsx。
+  - name: slice9-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice9-v1：115/124（切片 9 的 4 个 web 场景全绿，前序 105 全绿；
+      9 挂全是切片 10 未实现场景）。基线门禁 test/typecheck 均 true；考官复核 lint 0 errors / 54 warnings。
+      同一轮把切片 11 的 2 个 Playwright E2E 场景一起跑通了（evaluate.ts 修掉重复的
+      WEB_HOLDOUT_DIR 声明后首次跑 e2e 分支，两条 spec 首跑即过）。
+  - name: slice11-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 11：Playwright 隐私 E2E（纯考卷，不改产品代码）。
+      评估器观察面：evaluate.ts 加 ensureWebBuild / runE2ECheck（拷 spec 到 e2e/__holdout__ 跑
+      npx playwright test，finally 清理），.gitignore 加 e2e/__holdout__/。
+      两条 spec（holdout/e2e/）：
+      - privacy-enforce-deny.spec.ts：/settings UI 切 enforce → /groups 面板限 L2 关 auto_redact →
+        API 发身份证消息 403 PRIVACY_DENIED → /privacy 审计页 deny 行 L3。
+      - privacy-approval-tab.spec.ts：API 造 require_approval 领单 → /authorizations 切 A 队进
+        Privacy Approvals tab 看卡片（L1 / trust_below_min_trust）→ 点 Approve → 任务 claimed。
+      与设计文档 6.3 的偏差：文档场景 1 写的是消息级审批，现实现是聊天超限直接 deny、审批在跨团队领单上，
+      E2E 按真实行为写。
+  - name: slice11-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      两条 E2E 场景在 slice9-v1 那轮（124 场景）中均已 PASS：ui-e2e-privacy-enforce-deny、
+      ui-e2e-privacy-approval。切片 11 无产品代码改动，故未单跑基线。
 
 version_tags:
   - slice0-sanity
@@ -228,3 +271,5 @@ version_tags:
   - slice7-v1
   - slice8-baseline
   - slice8-v1
+  - slice9-baseline
+  - slice9-v1

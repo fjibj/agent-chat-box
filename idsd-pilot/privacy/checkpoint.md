@@ -412,3 +412,54 @@
 
 ## 考官备注
 - daemon 同步轮询采用 30s 间隔；若 server 刚切换模式，daemon 最多滞后 30s 生效（测试通过直接调 `syncRuntimePrivacyMode` 验同步逻辑）。
+
+---
+
+# Checkpoint: 隐私计算切片 9 —— 群隐私面板 capability_levels 行编辑
+
+## 版本标签
+- slice9-v1：构建代理交卷版本；切片 9 的 4 个 web 场景全绿、前序 105 个全绿（115/124，剩下 9 挂为切片 10 未实现场景）
+- slice9-baseline：切片 8 代码上的基线 105/122（切片 9 的 4 个新 web 场景挂）
+
+## 完成期望
+- ✅ 折叠时不渲染编辑器、不发 `/privacy` 请求、仍只有 1 个 combobox。
+- ✅ 展开后回填 `capability_levels`，每行有 name/level/trust 输入与 Remove，底部 Add Capability（追加空名 L1/0.5）。
+- ✅ 编辑/新增/删除下标前移后保存，PUT body 的 `privacy.capability_levels` 与编辑器一致。
+- ✅ 保存归一化：空名（trim 后）丢弃、`min_trust` 空串/NaN→0、夹到 [0,1]、其余字段（default_level/max_inbound_level/outbound/logging…）原样保留。
+
+## 验证结果
+- 基线门禁：`npm test` ✓、`npm run typecheck` ✓；考官复核 `npm run lint` 0 errors / 54 warnings。
+- **Holdout 评估：slice9-v1 → 切片 9 场景 4/4 一次过。**
+
+## 交付物
+- `packages/web/src/pages/GroupsPage.tsx` —— `CapabilityDraft` 草稿态 + `normalizeCapabilityLevels`；展开面板内 capability_levels 行编辑器（`privacy-capability-{name,level,trust,remove}-{i}`、`privacy-capability-add`）；`loadPrivacy`/切换群时填充/清空草稿；保存写入 `privacy.capability_levels`。
+- `packages/web/src/pages/GroupsCapabilityLevels.test.tsx` —— 构建代理自测（4 例）。
+
+## 考官备注
+- 切片 9 考题的 4 个 web holdout 测试文件与 Intent 在更早的提交里已入索引（切片 7 提交时误带），本次一并随切片 9 补齐。
+
+---
+
+# Checkpoint: 隐私计算切片 11 —— Playwright 隐私 E2E
+
+## 版本标签
+- 切片 11 无产品代码改动（纯考卷 + 评估器观察面）；两条 E2E 场景在 `slice9-v1` 那轮评估中均已 PASS。
+
+## 完成期望
+- ✅ 评估器 `evaluate.ts` 支持 `check.e2e`：首次用到时 `npm run build:web`，把 spec 拷进 `e2e/__holdout__/` 跑 `npx playwright test <spec> --reporter=line`，结束清理；`main()` 启动时也清理残留目录。
+- ✅ `.gitignore` 加 `e2e/__holdout__/`。
+- ✅ `privacy-enforce-deny.spec.ts`：`/settings` UI 切 enforce 保存（source 变 runtime）→ API 建群 → `/groups` UI 限 `max_inbound_level=L2`、关 auto_redact 保存 → API 发含身份证消息 403 `PRIVACY_DENIED` → `/privacy` 审计页有 `data-decision="deny"` 行且 `audit-level` L3。
+- ✅ `privacy-approval-tab.spec.ts`：API 造 require_approval 领单 → `/authorizations` 切 A 队进 Privacy Approvals tab 看到卡片（L1 / `trust_below_min_trust`）→ 点 Approve → 卡片消失且任务 `claimed`。
+- ✅ 两条 spec 末尾 `DELETE /api/privacy/mode` 还原运行时覆盖。
+
+## 验证结果
+- 首次跑 `evaluate.ts slice9-v1` 因考官先前 edit 残留重复 `WEB_HOLDOUT_DIR` 声明导致 esbuild 报错；删掉重复声明后重跑，两条 E2E 首跑即过。
+
+## 交付物
+- `idsd-pilot/privacy/holdout/e2e/privacy-enforce-deny.spec.ts`、`privacy-approval-tab.spec.ts`
+- `idsd-pilot/privacy/holdout/scenarios/success/ui-e2e-privacy-enforce-deny.md`、`ui-e2e-privacy-approval.md`
+- `idsd-pilot/privacy/idsd/intents/slice11-playwright-e2e/{intent.md,expectations.md}`
+- `idsd-pilot/privacy/holdout/evaluate.ts`（e2e 观察面）、`.gitignore`
+
+## 考官备注
+- 设计文档 6.3 场景 1 写的是「发 L3 消息 → 弹审批 → 批准 → 放行」，现实现里聊天消息超限直接 deny，审批流在跨团队领单；E2E 按实际行为写，没为对文档改实现。
