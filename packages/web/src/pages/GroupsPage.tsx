@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { WSMessage, DataLevel, OutboundMode, PrivacyPolicy } from '@agent-chat-box/shared';
+import type { WSMessage, DataLevel, OutboundMode, PrivacyPolicy, CapabilityLevel } from '@agent-chat-box/shared';
 import { ReputationBadge } from '../components/ReputationBadge';
 
 interface Group {
@@ -13,6 +13,25 @@ interface Group {
     team_name: string;
     role: string;
   }>;
+}
+
+// Capability level row as edited in the privacy panel.
+// min_trust stays a string so an emptied input round-trips as "" instead of 0.
+interface CapabilityDraft {
+  name: string;
+  max_level: DataLevel;
+  min_trust: string;
+}
+
+// Normalize editor rows into the policy payload: drop unnamed rows, coerce and clamp min_trust.
+function normalizeCapabilityLevels(rows: CapabilityDraft[]): CapabilityLevel[] {
+  return rows
+    .filter(row => row.name.trim() !== '')
+    .map(row => {
+      const parsed = Number(row.min_trust);
+      const minTrust = Number.isNaN(parsed) ? 0 : Math.min(1, Math.max(0, parsed));
+      return { name: row.name.trim(), max_level: row.max_level, min_trust: minTrust };
+    });
 }
 
 interface Contract {
@@ -53,6 +72,7 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
     auto_redact: false,
     mode: 'placeholder',
   });
+  const [capabilityLevels, setCapabilityLevels] = useState<CapabilityDraft[]>([]);
   const debounceRef = useRef<number | null>(null);
 
   const fetchGroups = useCallback(() => {
@@ -107,6 +127,7 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
     setPrivacyPolicy(null);
     setPrivacyLoadedFor(null);
     setPrivacyStatus('');
+    setCapabilityLevels([]);
     // Fetch full group details (including members) since the list endpoint omits them.
     fetch(`/api/groups/${selectedGroup.id}`)
       .then(r => r.json())
@@ -201,8 +222,18 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
           auto_redact: policy.outbound?.auto_redact ?? false,
           mode: policy.outbound?.mode ?? 'placeholder',
         });
+        setCapabilityLevels(
+          (Array.isArray(policy.capability_levels) ? policy.capability_levels : []).map(level => ({
+            name: level.name,
+            max_level: level.max_level,
+            min_trust: String(level.min_trust),
+          })),
+        );
       })
-      .catch(() => setPrivacyStatus('Failed to load privacy'));
+      .catch(() => {
+        setPrivacyStatus('Failed to load privacy');
+        setCapabilityLevels([]);
+      });
   };
 
   const togglePrivacy = () => {
@@ -230,6 +261,7 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
         auto_redact: privacyForm.auto_redact,
         mode: privacyForm.mode,
       },
+      capability_levels: normalizeCapabilityLevels(capabilityLevels),
     };
     fetch(`/api/groups/${selectedGroup.id}/privacy`, {
       method: 'PUT',
@@ -578,6 +610,53 @@ export function GroupsPage({ wsMessages }: { wsMessages?: WSMessage[] }) {
                       <option value="hash">hash</option>
                       <option value="drop">drop</option>
                     </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm text-gray-400 block">Capability Levels</label>
+                    {capabilityLevels.map((level, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          data-testid={`privacy-capability-name-${index}`}
+                          value={level.name}
+                          onChange={e => setCapabilityLevels(prev => prev.map((row, i) => (i === index ? { ...row, name: e.target.value } : row)))}
+                          placeholder="Capability name"
+                          className="flex-1 bg-gray-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <select
+                          data-testid={`privacy-capability-level-${index}`}
+                          value={level.max_level}
+                          onChange={e => setCapabilityLevels(prev => prev.map((row, i) => (i === index ? { ...row, max_level: e.target.value as DataLevel } : row)))}
+                          className="bg-gray-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="L1">L1</option>
+                          <option value="L2">L2</option>
+                          <option value="L3">L3</option>
+                        </select>
+                        <input
+                          type="number"
+                          step="0.05"
+                          data-testid={`privacy-capability-trust-${index}`}
+                          value={level.min_trust}
+                          onChange={e => setCapabilityLevels(prev => prev.map((row, i) => (i === index ? { ...row, min_trust: e.target.value } : row)))}
+                          className="w-24 bg-gray-700 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <button
+                          data-testid={`privacy-capability-remove-${index}`}
+                          onClick={() => setCapabilityLevels(prev => prev.filter((_, i) => i !== index))}
+                          className="px-3 py-1.5 bg-red-900 rounded-lg hover:bg-red-800 text-sm"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      data-testid="privacy-capability-add"
+                      onClick={() => setCapabilityLevels(prev => [...prev, { name: '', max_level: 'L1', min_trust: '0.5' }])}
+                      className="px-3 py-1.5 bg-gray-700 rounded-lg hover:bg-gray-600 text-sm"
+                    >
+                      Add Capability
+                    </button>
                   </div>
                   <div className="flex items-center gap-3">
                     <button
