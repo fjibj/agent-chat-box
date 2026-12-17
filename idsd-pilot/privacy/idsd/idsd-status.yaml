@@ -189,6 +189,26 @@ phases:
       evaluate.ts 的 CRLF 归一化（老场景文件 CRLF 导致 front-matter 解析失败）。
       worker 额外同步了两处 schema 版本号引脚（mode-and-approvals.test.ts 两处 14→15），
       属 schema 升级直结果。
+  - name: slice8-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 8：daemon 感知 server 运行时隐私模式覆盖（新模块 packages/daemon/src/privacy/runtime-mode.ts；
+      getDaemonPrivacyMode = 运行时覆盖 ?? env；index.ts 启动与每 30s 同步）。考卷 6 个新场景
+      （均为 holdout unit，用真 server 的 /api/privacy/mode 与临时 http server）。
+      空实现基线 slice8-baseline：103/122（切片 8 的 6 个新场景挂，前序 103 个全绿）。
+      构建代理（worker 子会话）盲写，不可见 holdout/。
+      交付：privacy/runtime-mode.ts（syncRuntimePrivacyMode / getRuntimePrivacyModeOverride /
+      clearRuntimePrivacyModeCache）、guard.ts 的 getDaemonPrivacyMode 先读覆盖、index.ts
+      启动同步 + 30s 轮询（timer.unref()，shutdown 时 clearInterval）、tests/unit/daemon-runtime-mode.test.ts。
+  - name: slice8-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice8-v1：109/122（切片 8 的 6 个 unit 场景全绿，前序 103 个全绿；
+      13 挂为切片 9/10 未实现场景）。基线门禁 test/typecheck 均 true；考官复核 lint 0 errors / 54 warnings。
 
 version_tags:
   - slice0-sanity
@@ -206,3 +226,5 @@ version_tags:
   - slice6-v1
   - slice7-baseline
   - slice7-v1
+  - slice8-baseline
+  - slice8-v1

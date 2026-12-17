@@ -2,12 +2,15 @@ import { classifyText, maxLevel } from '@agent-chat-box/shared';
 import type { PrivacyLabel, PrivacyPolicy } from '@agent-chat-box/shared';
 import { redactLocal } from './local-redact.js';
 import { RedactionVault } from './vault.js';
+import { getRuntimePrivacyModeOverride } from './runtime-mode.js';
 
 /** Daemon-local privacy mode, read from PRIVACY_MODE at call time. */
 export type DaemonPrivacyMode = 'off' | 'observe' | 'enforce';
 
-/** Read the current daemon privacy mode from PRIVACY_MODE (default observe). */
+/** Read the current daemon privacy mode: server runtime override, else PRIVACY_MODE (default observe). */
 export function getDaemonPrivacyMode(): DaemonPrivacyMode {
+  const runtimeMode = getRuntimePrivacyModeOverride();
+  if (runtimeMode !== null) return runtimeMode;
   const raw = (process.env.PRIVACY_MODE || '').trim().toLowerCase();
   if (raw === 'off') return 'off';
   if (raw === 'enforce') return 'enforce';

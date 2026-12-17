@@ -11,6 +11,7 @@ import {
   getCachedGroupPolicy,
   getDaemonPrivacyMode,
   syncGroupPolicy,
+  syncRuntimePrivacyMode,
 } from './privacy/index.js';
 import type { WSMessage, Task, PrivacyPolicy } from '@agent-chat-box/shared';
 import { MSG } from '@agent-chat-box/shared';
@@ -63,6 +64,15 @@ let canDecompose = false; // Set true if chat() works (tested at startup)
 const privacyGuard = new DaemonPrivacyGuard();
 
 const GROUP_CHANNEL_PREFIX = 'group-channel-';
+const PRIVACY_MODE_SYNC_INTERVAL_MS = 30_000;
+
+/** Sync the server's runtime privacy mode override; failures only log. */
+async function syncPrivacyMode(): Promise<void> {
+  const result = await syncRuntimePrivacyMode(config.server);
+  if (!result.ok) {
+    console.warn(`[daemon] Failed to sync privacy mode: ${result.error}`);
+  }
+}
 
 /** Resolve the group id embedded in a deterministic group channel id. */
 function getGroupIdFromChannelId(channelId: string): string | null {
@@ -179,12 +189,20 @@ async function main() {
   // Create process manager
   processManager = new ProcessManager(connection, privacyGuard);
 
+  // Sync the server runtime privacy mode before connecting, then poll periodically
+  void syncPrivacyMode();
+  const privacyModeTimer = setInterval(() => {
+    void syncPrivacyMode();
+  }, PRIVACY_MODE_SYNC_INTERVAL_MS);
+  privacyModeTimer.unref();
+
   // Start
   connection.connect();
 
   // Graceful shutdown
   const shutdown = () => {
     console.log('[daemon] Shutting down...');
+    clearInterval(privacyModeTimer);
     processManager.killAll();
     connection.disconnect();
     process.exit(0);

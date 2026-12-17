@@ -382,3 +382,33 @@
 - 本轮考官失误：写切片 7 考题时用 PowerShell 双引号内的 `$any`/`$none` 被展开为空串，导致 3 个场景首跑失败；已修正并回填。
 - worker 自报两处越出“只改三处版本引脚”范围：`modules/privacy/mode-and-approvals.test.ts` 两处 14→15（切片 6 自己新增的迁移测试），属 schema 升级直结果，已认可。
 - daemon 侧 `index.ts` 已按 `m.taskId ?? m.task_id` 取任务号，未改。
+
+---
+
+# Checkpoint: 隐私计算切片 8 —— daemon 感知 server 运行时模式覆盖
+
+## 版本标签
+- slice8-v1：构建代理交卷版本；切片 8 的 6 个 unit 场景全绿、前序 103 个全绿（共 109/122，剩下 13 挂为切片 9/10 未实现场景）
+- slice8-baseline：切片 7 代码上的基线 103/122（切片 8 的 6 个新场景挂）
+
+## 完成期望
+- ✅ `syncRuntimePrivacyMode(serverUrl)`：`GET /api/privacy/mode`，`source==='runtime'` 缓存覆盖，`source==='env'` 清为 null；返回 `{ok:true, runtime_mode, mode, source}`；`ws://` 地址与末尾斜杠自动转换。
+- ✅ `getDaemonPrivacyMode()` = 运行时覆盖 ?? 自己 env，env 规则不变。
+- ✅ `DaemonPrivacyGuard` 默认模式跟随覆盖：enforce 下 `prepareOutbound` 脱敏（`电话 PHONE_1 请回电`），清除后回 observe（原文、`redacted:false`）。
+- ✅ 失败不抛不污染缓存：不可达地址 / 500（error 含 `Failed to fetch privacy mode: 500`）后已有 enforce 覆盖保留。
+- ✅ 非法响应（`mode:'bogus'`、非对象）→ `{ok:false, error:'Invalid privacy mode response'}`，缓存不变；`source:'env'` 即使 `mode:'enforce'` 也按无覆盖（`runtime_mode:null`）。
+
+## 验证结果
+- 基线门禁：`npm test` ✓、`npm run typecheck` ✓；考官复核 `npm run lint` 0 errors / 54 warnings。
+- 构建代理新增 `tests/unit/daemon-runtime-mode.test.ts`。
+- **Holdout 评估：slice8-v1 切片 8 场景 6/6 一次过**。
+
+## 交付物
+- `packages/daemon/src/privacy/runtime-mode.ts` —— `syncRuntimePrivacyMode` / `getRuntimePrivacyModeOverride` / `clearRuntimePrivacyModeCache`。
+- `packages/daemon/src/privacy/guard.ts` —— `getDaemonPrivacyMode()` 先读运行时覆盖再读 env。
+- `packages/daemon/src/privacy/index.ts` —— 导出 runtime-mode。
+- `packages/daemon/src/index.ts` —— 启动时 `void syncPrivacyMode()` 与 30s 轮询（`timer.unref()`，shutdown 时清除），失败仅 `console.warn`。
+- `tests/unit/daemon-runtime-mode.test.ts`。
+
+## 考官备注
+- daemon 同步轮询采用 30s 间隔；若 server 刚切换模式，daemon 最多滞后 30s 生效（测试通过直接调 `syncRuntimePrivacyMode` 验同步逻辑）。

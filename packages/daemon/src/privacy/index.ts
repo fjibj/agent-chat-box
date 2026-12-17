@@ -6,3 +6,9 @@ export { syncGroupPolicy, getCachedGroupPolicy, clearPolicyCache } from './polic
 export type { PolicySyncResult } from './policy-sync.js';
 export { DaemonPrivacyGuard, getDaemonPrivacyMode } from './guard.js';
 export type { DaemonPrivacyMode, PrepareOutboundInput, PreparedOutbound } from './guard.js';
+export {
+  syncRuntimePrivacyMode,
+  getRuntimePrivacyModeOverride,
+  clearRuntimePrivacyModeCache,
+} from './runtime-mode.js';
+export type { RuntimePrivacyMode, RuntimeModeSyncResult } from './runtime-mode.js';
