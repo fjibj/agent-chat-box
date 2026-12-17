@@ -50,7 +50,30 @@ phases:
       boundary 8（含 slice0 回归 2）。基线门禁 test/typecheck 均 true。
       空实现基线 slice1-baseline 2/31，对比说明 29 个新场景全部由实现撑起。
 
+  - name: slice2-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 2：enforce：拦截与脱敏（placeholder / hash / drop，allow / redact / deny）。
+      构建代理交付：modules/privacy/redact.ts（三种脱敏）、gateway.ts enforce 判定顺序、
+      api/messages.ts / ws/handler.ts 的 403 拒绝路径与 privacy.decision 事件、
+      shared/privacy.ts 的 PrivacyRedaction、enforce.test.ts。
+      门禁：npm test / typecheck / lint（0 errors）/ quality:gates 全绿。
+
+  - name: slice2-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice2-v1：44/44（100%）一次通过——success 20、failure 12、
+      boundary 12（含切片 1 的 31 个回归）。基线门禁 test/typecheck 均 true。
+      对比 slice2-baseline 35/44（9 个 enforce 专属场景失败）。
+      评估器新增 per-scenario env 覆写（front-matter env）。
+
 version_tags:
   - slice0-sanity
   - slice1-baseline
   - slice1-v1
+  - slice2-baseline
+  - slice2-v1

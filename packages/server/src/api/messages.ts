@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { MSG } from '@agent-chat-box/shared';
 import { getDatabase } from '../db/index.js';
 import { getAgentById } from './agents.js';
-import { getClients, broadcastToChannel } from '../ws/handler.js';
+import { getClients, broadcastToChannel, broadcastPrivacyDecision } from '../ws/handler.js';
 import { checkAndWakeAgents } from '../modules/wake-engine.js';
 import { gateMessageOutbound } from '../modules/privacy/gateway.js';
 
@@ -206,7 +206,7 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
         ? body.sender_name
         : undefined;
 
-    // Shared privacy gateway (observe in slice 1): classify, tag, audit.
+    // Shared privacy gateway: classify, tag and audit; enforce mode may redact or block.
     const gateway = gateMessageOutbound({
       channelId: id,
       content: body.content,
@@ -214,17 +214,39 @@ export async function registerMessageRoutes(app: FastifyInstance): Promise<void>
       senderKind,
     });
 
+    if (gateway.decision === 'deny') {
+      if (gateway.mode === 'enforce') {
+        broadcastPrivacyDecision(id, {
+          auditId: gateway.auditId,
+          decision: gateway.decision,
+          level: gateway.level,
+        });
+      }
+      return reply.status(403).send({
+        error: 'Message blocked by privacy policy',
+        code: 'PRIVACY_DENIED',
+        audit_id: gateway.auditId,
+      });
+    }
+
     const message = saveMessage({
       channelId: id,
       senderId,
       senderKind: senderKind as Message['senderKind'],
       senderName,
-      content: body.content,
+      content: gateway.content,
       mentions: body.mentions as string[] | undefined,
       privacy: gateway.privacy,
     });
 
     broadcastToChannel(id, MSG.MSG_NEW, { message });
+    if (gateway.mode === 'enforce') {
+      broadcastPrivacyDecision(id, {
+        auditId: gateway.auditId,
+        decision: gateway.decision,
+        level: gateway.level,
+      });
+    }
     checkAndWakeAgents(id, message);
 
     return reply.status(201).send({ message });

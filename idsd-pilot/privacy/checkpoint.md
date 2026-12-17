@@ -70,3 +70,54 @@
 ## 遗留事项（后续切片）
 - 切片 2：enforce 拦截与脱敏（placeholder / hash / drop），decision 扩到 redact / deny。
 - 切片 3：信任门槛与跨团队审批联动；切片 4：daemon 本地脱敏 + vault；切片 5：前端徽标/隐私面板/审计页。
+
+---
+
+# Checkpoint: 隐私计算切片 2 —— enforce：拦截与脱敏
+
+## 版本标签
+- slice2-v1：构建代理交卷版本，**holdout 44/44（100%）一次通过**（含切片 1 的 31 个回归）
+- slice2-baseline：切片 1 代码上的基线 35/44（9 个 enforce 专属场景失败）
+
+## 完成期望
+
+### 成功场景
+- ✅ enforce 下级别未超 `max_inbound_level` → 原样放行（redacted=false，审计 allow）。
+- ✅ 超限 + auto_redact + placeholder：内容变「电话 PHONE_1 请回电」，`privacy.redacted=true`、`redactions=[{placeholder:PHONE_1,type:PHONE}]`、审计 decision=redact / reason=redacted_to_fit。
+- ✅ 同类两个实体编号递增：PHONE_1 / PHONE_2，审计 entity_counts PHONE:2。
+- ✅ hash 模式：占位符 `PHONE_<8 位十六进制>`（sha256 前 8 位），响应不出现原文。
+- ✅ drop 模式：命中片段被删掉、其余文本原样。
+- ✅ 审计按 decision 过滤：deny 查得到，allow 查不到。
+
+### 失败场景
+- ✅ 超限且 auto_redact=false → 403 `{ error: 'Message blocked by privacy policy', code: 'PRIVACY_DENIED', audit_id }`，不落库，审计 decision=deny / reason=level_exceeds_max_inbound，记录 id 与 403 的 audit_id 一致。
+- ✅ 只能脱敏部分实体（手机号能脱、身份证脱不掉）→ 脱敏后仍超限 → 403，不落库，审计 level=L3。
+- ✅ 非法 PRIVACY_MODE 值 → 按 observe 处理（allow / reason=observe）。
+
+### 边界场景
+- ✅ PRIVACY_MODE=off：201、响应里连 privacy 字段都没有、审计为空（完全旁路）。
+- ✅ 不设 PRIVACY_MODE → 默认 observe，行为与切片 1 一致。
+- ✅ 脱敏放行后 privacy.level 仍记原级别 L2（不是脱敏后降下来的 L1）；读回消息是脱敏后的内容 + redacted=true。
+- ✅ 默认频道在 enforce 下按默认策略（max_inbound L1、不脱敏）拒绝，policy_id=default。
+
+## 验证结果
+- 基线门禁（评估器内置）：`npm test` ✅、`npm run typecheck` ✅；考官补跑 `npm run lint`（0 errors / 54 warnings）、`npm run quality:gates` 3/3 ✅。
+- 构建代理自测新增 `modules/privacy/enforce.test.ts`（20 KB）。
+- **Holdout 评估：slice2-v1 44/44（100%）** —— success 20、failure 12、boundary 12（含前序 31 个回归）。
+- 对比：slice2-baseline 35/44（9 个 enforce 场景在切片 1 代码上失败）→ 实现补齐后 44/44。
+
+## 交付物
+- `packages/shared/src/privacy.ts` — 新增 `PrivacyRedaction`；`PrivacyLabel.redactions?`。
+- `packages/server/src/modules/privacy/redact.ts` — placeholder / hash / drop 三种脱敏（不重叠区间、长实体优先）。
+- `packages/server/src/modules/privacy/gateway.ts` — enforce 判定顺序（allow / redact / deny）+ decision + audit_id。
+- `packages/server/src/modules/privacy/enforce.test.ts` — 构建代理自证单测。
+- `api/messages.ts` / `ws/handler.ts` — 403 拒绝路径（不落库、不广播）+ `privacy.decision` 事件。
+- `packages/shared/src/constants.ts` — 新增 `PRIVACY_DECISION` 消息类型。
+
+## 考官备注
+- 评估器新增 per-scenario env 覆写（front-matter `"env": {"PRIVACY_MODE": "enforce"}`），切片 2 的 enforce 考卷靠它在单进程评估器里切模式。
+- 两次评估（slice1-v1、slice2-v1）均一次过，没有出现需要修考卷的考题问题，也没有实现缺陷返工。
+- 构建代理自报门禁与考官复核一致（test/typecheck/lint/gates 全绿）。
+
+## 遗留事项（后续切片）
+- 切片 3：信任门槛与跨团队审批联动（`capability_levels[].min_trust` + `authorization_requests`）；切片 4：daemon 本地脱敏 + vault；切片 5：前端徽标/隐私面板/审计页。

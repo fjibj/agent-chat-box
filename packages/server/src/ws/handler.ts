@@ -98,13 +98,14 @@ export function sendError(
   id: string | undefined,
   code: string,
   message: string,
+  extra?: Record<string, unknown>,
 ): void {
   const msg: WSMessage = {
     v: 1,
     id,
     type: MSG.ERROR,
     ts: Date.now(),
-    data: { code, message },
+    data: extra ? { code, message, ...extra } : { code, message },
   };
   client.ws.send(JSON.stringify(msg));
 }
@@ -594,7 +595,7 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     }
   }
 
-  // Shared privacy gateway (observe in slice 1): classify, tag, audit
+  // Shared privacy gateway: classify, tag and audit; enforce mode may redact or block.
   const gateway = gateMessageOutbound({
     channelId: data.channel_id,
     content: data.content,
@@ -602,13 +603,27 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     senderKind,
   });
 
+  if (gateway.decision === 'deny') {
+    if (gateway.mode === 'enforce') {
+      broadcastPrivacyDecision(data.channel_id, {
+        auditId: gateway.auditId,
+        decision: gateway.decision,
+        level: gateway.level,
+      });
+    }
+    sendError(client, msg.id, 'PRIVACY_DENIED', 'Message blocked by privacy policy', {
+      audit_id: gateway.auditId,
+    });
+    return;
+  }
+
   // Save message (with senderName persisted to DB)
   const message = saveMessage({
     channelId: data.channel_id,
     senderId,
     senderKind,
     senderName,
-    content: data.content,
+    content: gateway.content,
     mentions: data.mentions,
     replyTo: data.reply_to,
     attachments: data.attachments,
@@ -629,6 +644,13 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
 
   // Broadcast to all channel members (including sender for real-time display)
   broadcastToChannel(data.channel_id, MSG.MSG_NEW, { message });
+  if (gateway.mode === 'enforce') {
+    broadcastPrivacyDecision(data.channel_id, {
+      auditId: gateway.auditId,
+      decision: gateway.decision,
+      level: gateway.level,
+    });
+  }
 
   // Check and wake sleeping agents if mentioned
   checkAndWakeAgents(data.channel_id, message);
@@ -782,6 +804,19 @@ export function broadcastToChannel(
       });
     }
   }
+}
+
+/** Broadcast a privacy.decision event to all clients in a channel. */
+export function broadcastPrivacyDecision(
+  channelId: string,
+  decision: { auditId?: string; decision: string; level?: string },
+): void {
+  broadcastToChannel(channelId, MSG.PRIVACY_DECISION, {
+    auditId: decision.auditId,
+    decision: decision.decision,
+    level: decision.level,
+    channel: 'chat',
+  });
 }
 
 /** Broadcast message to all clients in a group */

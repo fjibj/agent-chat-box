@@ -83,11 +83,19 @@ export interface ClassifyResult {
   entity_counts: Partial<Record<EntityType, number>>;
 }
 
+/** One redaction applied to a message: the placeholder that replaced a hit, and its type. */
+export interface PrivacyRedaction {
+  placeholder: string;
+  type: EntityType;
+}
+
 /** Privacy tag carried by messages. */
 export interface PrivacyLabel {
   level: DataLevel;
   taint: EntityType[];
   redacted: boolean;
+  /** Present only when redacted is true. */
+  redactions?: PrivacyRedaction[];
   policyId: string;
 }
 

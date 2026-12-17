@@ -91,4 +91,7 @@ export const MSG = {
   // Review
   REVIEW_REQUESTED: 'review.requested',
   REVIEW_COMPLETED: 'review.completed',
+
+  // Privacy
+  PRIVACY_DECISION: 'privacy.decision',
 } as const;
