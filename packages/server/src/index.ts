@@ -31,6 +31,7 @@ import { registerGroupTaskRoutes } from './api/group-tasks.js';
 import { registerAuthorizationRoutes, checkExpiredAuthorizations } from './api/authorizations.js';
 import { registerReviewRoutes } from './api/reviews.js';
 import { registerReputationRoutes } from './api/reputation.js';
+import { registerPrivacyRoutes } from './api/privacy.js';
 import { startTimeoutChecker, stopTimeoutChecker } from './modules/task-queue.js';
 import {
   handleFederationConnection,
@@ -207,6 +208,14 @@ async function main() {
     console.log('[server] Reputation routes registered');
   } catch (err) {
     console.error('[server] Failed to register reputation routes:', err);
+  }
+
+  // Privacy routes
+  try {
+    await registerPrivacyRoutes(app);
+    console.log('[server] Privacy routes registered');
+  } catch (err) {
+    console.error('[server] Failed to register privacy routes:', err);
   }
 
   // Federation Hub routes

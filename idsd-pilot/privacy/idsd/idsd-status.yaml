@@ -1,0 +1,56 @@
+project: agent-chat-box
+pilot: privacy
+description: 隐私计算（Privacy Gateway）——数据分级 + 契约驱动的出站门控 + 审计，按 IDSD 方法开发。
+started_at: 2026-12-17
+
+phases:
+  - name: context-profile
+    status: completed
+    started_at: 2026-12-17
+    notes: |
+      完成 PROJECT_PROFILE.md：产品定位、设计文档附录 B 10 条假设的现网核对结论
+      （无 MsgRouter / 群契约在 contract_yaml 的 privacy 键 / 信誉是整数累计分 /
+      authorization_requests 强绑 group_tasks / schema v12 → 隐私审计走 v13）。
+
+  - name: overall-intent
+    status: completed
+    started_at: 2026-12-17
+    notes: |
+      完成隐私计算总体 Intent：目标 + 8 条约束 + 7 条失败条件。
+      核心约束：契约驱动、旁路不改核、就高不就低、级别随消息走、
+      还原表不入 server 库、向后兼容、规则预算 ≤ 1、零新依赖。
+
+  - name: eval-automation
+    status: completed
+    started_at: 2026-12-17
+    notes: |
+      切片 0：复用域层 evaluate.ts（相对路径同深度无需改），加两个小能力：
+      expect.bodyNotContains（防响应回显原文）、check.delayMs（时间排序测试）。
+      自检 slice0-sanity 2/2 通过。
+
+  - name: slice1-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 1：隐私契约 + 数据分级 + 观测审计（observe）。
+      构建代理（worker 子会话）盲写，不可见 holdout/。
+      交付：shared/privacy.ts、modules/privacy/{classify,policy,audit,gateway}、
+      api/privacy.ts（classify/audit/群隐私策略 4 路由）、api/messages.ts 新增
+      POST /api/channels/:id/messages 并持久化 privacy_json、schema v13
+      （privacy_audit 表 + messages.privacy_json 列）、ws/handler.ts 接网关。
+      自测：根 76 + server 370 + web 54 = 500；lint 0 errors；quality:gates 3/3。
+
+  - name: slice1-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice1-v1：31/31（100%）一次通过——success 14、failure 9、
+      boundary 8（含 slice0 回归 2）。基线门禁 test/typecheck 均 true。
+      空实现基线 slice1-baseline 2/31，对比说明 29 个新场景全部由实现撑起。
+
+version_tags:
+  - slice0-sanity
+  - slice1-baseline
+  - slice1-v1

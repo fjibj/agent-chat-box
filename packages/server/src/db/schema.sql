@@ -1,5 +1,5 @@
 -- Agent Chat Box Database Schema
--- Version: 12
+-- Version: 13
 
 -- Teams table
 CREATE TABLE IF NOT EXISTS teams (
@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS messages (
   mentions TEXT,
   reply_to TEXT,
   attachments TEXT,
+  privacy_json TEXT,
   created_at INTEGER DEFAULT (unixepoch())
 );
 
@@ -265,7 +266,30 @@ CREATE TABLE IF NOT EXISTS domain_tasks (
 
 CREATE INDEX IF NOT EXISTS idx_domain_tasks_domain ON domain_tasks(domain_id);
 
-PRAGMA user_version = 12;
+-- Privacy audit table (metadata + payload hash only, never raw content)
+CREATE TABLE IF NOT EXISTS privacy_audit (
+  id TEXT PRIMARY KEY,
+  ts INTEGER NOT NULL,
+  group_id TEXT,
+  domain_id TEXT,
+  task_id TEXT,
+  channel TEXT NOT NULL,
+  actor_id TEXT,
+  actor_team_id TEXT,
+  receiver_team_id TEXT,
+  level TEXT NOT NULL,
+  decision TEXT NOT NULL,
+  reason TEXT,
+  entity_counts TEXT,
+  payload_hash TEXT,
+  policy_id TEXT,
+  attestation_id TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_privacy_audit_ts ON privacy_audit(ts);
+CREATE INDEX IF NOT EXISTS idx_privacy_audit_group ON privacy_audit(group_id, ts);
+
+PRAGMA user_version = 13;
 
 -- FTS5 not available in sql.js WASM build
 -- Full-text search will use LIKE queries or external search module

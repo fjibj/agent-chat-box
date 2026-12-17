@@ -119,11 +119,11 @@ export function migrate(db: DatabaseWrapper): void {
   if (version === 0) {
     const schema = fs.readFileSync(SCHEMA_PATH, 'utf-8');
     db.exec(schema);
-    // schema.sql already contains the latest schema (v12) and sets user_version
+    // schema.sql already contains the latest schema (v13) and sets user_version
     // but we explicitly set it here as a safeguard
-    db.run('PRAGMA user_version = 12');
-    version = 12;
-    console.log('[db] Schema v12 created');
+    db.run('PRAGMA user_version = 13');
+    version = 13;
+    console.log('[db] Schema v13 created');
   } else if (version === 1) {
     // v1 → v2: add sender_name column to messages
     db.run('ALTER TABLE messages ADD COLUMN sender_name TEXT');
@@ -481,6 +481,50 @@ export function migrate(db: DatabaseWrapper): void {
     db.run('PRAGMA user_version = 12');
     version = 12;
     console.log('[db] Migrated schema to v12 (reputation domain isolation)');
+  }
+
+  if (version <= 12) {
+    // v12 → v13: add the privacy audit table and message privacy labels
+    console.log('[db] Migrating v12 → v13 (privacy audit)...');
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS privacy_audit (
+        id TEXT PRIMARY KEY,
+        ts INTEGER NOT NULL,
+        group_id TEXT,
+        domain_id TEXT,
+        task_id TEXT,
+        channel TEXT NOT NULL,
+        actor_id TEXT,
+        actor_team_id TEXT,
+        receiver_team_id TEXT,
+        level TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        reason TEXT,
+        entity_counts TEXT,
+        payload_hash TEXT,
+        policy_id TEXT,
+        attestation_id TEXT
+      );
+    `);
+
+    // Add privacy_json to messages only if the table exists and the column is missing
+    // (handles databases where the column was created but user_version was not bumped)
+    const messagesInfo = db.exec(`PRAGMA table_info(messages)`);
+    const messageColumns =
+      messagesInfo.length > 0 ? messagesInfo[0].values.map((row) => String(row[1])) : [];
+    if (messageColumns.length > 0 && !messageColumns.includes('privacy_json')) {
+      db.exec(`ALTER TABLE messages ADD COLUMN privacy_json TEXT;`);
+    }
+
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_privacy_audit_ts ON privacy_audit(ts);
+      CREATE INDEX IF NOT EXISTS idx_privacy_audit_group ON privacy_audit(group_id, ts);
+    `);
+
+    db.run('PRAGMA user_version = 13');
+    version = 13;
+    console.log('[db] Migrated schema to v13 (privacy audit)');
   }
 }
 

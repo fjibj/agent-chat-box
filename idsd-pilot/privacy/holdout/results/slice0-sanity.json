@@ -1,0 +1,50 @@
+{
+  "version": "slice0-sanity",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "manual": 0,
+  "baseline": null,
+  "scenarios": [
+    {
+      "name": "slice0-sanity-health-and-group-create",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "健康检查",
+          "pass": true,
+          "detail": "GET /api/health → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群列表能看到新群",
+          "pass": true,
+          "detail": "GET /api/groups?team_id=team-default → 200"
+        },
+        {
+          "name": "群详情返回频道",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797510037046-qu76ys → 200"
+        }
+      ]
+    },
+    {
+      "name": "slice0-sanity-unknown-group-404",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "读不存在的群",
+          "pass": true,
+          "detail": "GET /api/groups/group-does-not-exist → 404"
+        }
+      ]
+    }
+  ],
+  "timestamp": 1797510037
+}

@@ -1,3 +1,5 @@
+import type { PrivacyLabel } from './privacy.js';
+
 // WebSocket message envelope
 export interface WSMessage {
   v: 1;
@@ -98,6 +100,7 @@ export interface Message {
   mentions?: string[];
   replyTo?: string;
   attachments?: Attachment[];
+  privacy?: PrivacyLabel;
   createdAt: number;
 }
 

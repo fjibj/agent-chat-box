@@ -1,0 +1,488 @@
+{
+  "version": "slice1-baseline",
+  "total": 31,
+  "passed": 2,
+  "failed": 29,
+  "manual": 0,
+  "baseline": null,
+  "scenarios": [
+    {
+      "name": "classify-api-key-l3",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "含 API Key 判为 L3",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-bank-card-l3",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "含银行卡号判为 L3",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-email-l2",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "含邮箱判为 L2",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-id-card-l3",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "含身份证号判为 L3",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-mixed-max-level",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "多种实体取最高级别",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-phone-l2",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "含手机号判为 L2",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-plain-text-l1",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "普通文本判为 L1",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "message-send-default-channel-audit",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "向默认频道发一条带手机号的消息",
+          "pass": false,
+          "detail": "status: expected 201, got 404; body={\"message\":\"Route POST:/api/channels/channel-general/messages not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "message-send-stamps-level-and-audit",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群里发一条带身份证号的消息",
+          "pass": false,
+          "detail": "status: expected 201, got 404; body={\"message\":\"Route POST:/api/channels/group-channel-group-1797510113752-m789cy/messages not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-audit-filter-and-order",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群 A",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "创建群 B",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群 A 发一条带手机号的消息",
+          "pass": false,
+          "detail": "status: expected 201, got 404; body={\"message\":\"Route POST:/api/channels/group-channel-group-1797510113763-9po4yo/messages not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-default-policy",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "读取未配置的隐私策略得到默认值",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route GET:/api/groups/group-1797510113778-cpfcie/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-partial-merge",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "只写部分字段",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113787-hbwfmp/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-roundtrip",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "写入完整隐私策略",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113796-w26e8t/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "slice0-sanity-health-and-group-create",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "健康检查",
+          "pass": true,
+          "detail": "GET /api/health → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群列表能看到新群",
+          "pass": true,
+          "detail": "GET /api/groups?team_id=team-default → 200"
+        },
+        {
+          "name": "群详情返回频道",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797510113806-og6n8s → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-missing-text",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "缺 text 返回 400",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "message-post-validation",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "带电话的消息发成功（先证明频道是好的）",
+          "pass": false,
+          "detail": "status: expected 201, got 404; body={\"message\":\"Route POST:/api/channels/group-channel-group-1797510113823-lamn8u/messages not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-level",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "非法 default_level 被拒",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113835-sed7q2/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-min-trust",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "min_trust=1.5 被拒",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113844-mjsl0s/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-outbound-mode",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "outbound.mode 非法被拒",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113854-6du0gt/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-version",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "version=2 被拒",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113862-fyjvlc/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-missing-object",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "body 里没有 privacy 对象",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113874-8rbln0/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-unknown-capability",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "能力名不在 shared_capabilities 里被拒",
+          "pass": false,
+          "detail": "status: expected 400, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113884-k8m2sr/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "privacy-unknown-group-404",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "读不存在群的隐私策略",
+          "pass": false,
+          "detail": "json mismatch; expected={\"error\":\"Group not found\"} actual={\"message\":\"Route GET:/api/groups/group-does-not-exist/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "audit-no-plaintext",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "发一条带身份证号与手机号的消息",
+          "pass": false,
+          "detail": "status: expected 201, got 404; body={\"message\":\"Route POST:/api/channels/group-channel-group-1797510113899-5h45nm/messages not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-entities-filter",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "只检测指定实体类型",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-id-card-not-phone",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "身份证里的数字串不会被当成手机号",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "classify-two-phones-count",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "两个手机号计数为 2",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route POST:/api/privacy/classify not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "contract-privacy-preserves-other-fields",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "没配隐私前：旧契约字段可读",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797510113928-tg35pn/contract → 200"
+        },
+        {
+          "name": "写隐私策略（只写 default_level）",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113928-tg35pn/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "message-content-not-rewritten-in-observe",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群契约把 max_inbound_level 设成 L1（比消息级别低）",
+          "pass": false,
+          "detail": "status: expected 200, got 404; body={\"message\":\"Route PUT:/api/groups/group-1797510113941-tt092v/privacy not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "message-readback-keeps-privacy-label",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "发一条带手机号的消息",
+          "pass": false,
+          "detail": "status: expected 201, got 404; body={\"message\":\"Route POST:/api/channels/group-channel-group-1797510113951-fpkad3/messages not found\",\"error\":\"Not Found\",\"statusCode\":404}"
+        }
+      ]
+    },
+    {
+      "name": "slice0-sanity-unknown-group-404",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "读不存在的群",
+          "pass": true,
+          "detail": "GET /api/groups/group-does-not-exist → 404"
+        }
+      ]
+    }
+  ],
+  "timestamp": 1797510113
+}

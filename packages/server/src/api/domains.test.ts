@@ -33,7 +33,7 @@ describe('IDSD-S1: DB Migration v9→v10', () => {
     expect(memberColumns).toContain('joined_at');
 
     const versionResult = db.exec('PRAGMA user_version');
-    expect(versionResult[0].values[0][0]).toBe(12);
+    expect(versionResult[0].values[0][0]).toBe(13);
   });
 
   it('TC-D001-003: v11 → v12 migration adds domain_id to reputation_records', async () => {
@@ -73,9 +73,9 @@ describe('IDSD-S1: DB Migration v9→v10', () => {
     setDatabase(db);
     migrate(db);
 
-    // Version bumped to 12
+    // Version bumped to the latest schema (v11 → v12 → v13)
     const versionResult = db.exec('PRAGMA user_version');
-    expect(versionResult[0].values[0][0]).toBe(12);
+    expect(versionResult[0].values[0][0]).toBe(13);
 
     // domain_id column added
     const cols = db.exec('PRAGMA table_info(reputation_records)')[0].values.map((v) => v[1]);

@@ -7,6 +7,7 @@ import { registerAgentWs, getAgentById } from '../api/agents.js';
 import { addChannelMember, removeChannelMember, getChannelMembers } from '../api/channels.js';
 import { saveMessage } from '../api/messages.js';
 import { sleepAgent, checkAndWakeAgents } from '../modules/wake-engine.js';
+import { gateMessageOutbound } from '../modules/privacy/gateway.js';
 import { getDatabase } from '../db/index.js';
 import { createTask, claimTask, updateTask, checkParentCompletion } from '../modules/task-queue.js';
 import type { RoleCard } from '@agent-chat-box/shared';
@@ -593,6 +594,14 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     }
   }
 
+  // Shared privacy gateway (observe in slice 1): classify, tag, audit
+  const gateway = gateMessageOutbound({
+    channelId: data.channel_id,
+    content: data.content,
+    senderId,
+    senderKind,
+  });
+
   // Save message (with senderName persisted to DB)
   const message = saveMessage({
     channelId: data.channel_id,
@@ -603,6 +612,7 @@ function handleMessageSend(client: Client, msg: WSMessage): void {
     mentions: data.mentions,
     replyTo: data.reply_to,
     attachments: data.attachments,
+    privacy: gateway.privacy,
   });
 
   // Send ack to sender

@@ -20,6 +20,7 @@ import { registerGroupTaskRoutes } from './api/group-tasks.js';
 import { registerAuthorizationRoutes } from './api/authorizations.js';
 import { registerReviewRoutes } from './api/reviews.js';
 import { registerReputationRoutes } from './api/reputation.js';
+import { registerPrivacyRoutes } from './api/privacy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -44,7 +45,7 @@ export async function createTestDb(): Promise<DatabaseWrapper> {
   const schemaPath = path.join(__dirname, 'db', 'schema.sql');
   const schema = fs.readFileSync(schemaPath, 'utf-8');
   db.exec(schema);
-  db.run('PRAGMA user_version = 12');
+  db.run('PRAGMA user_version = 13');
 
   return db;
 }
@@ -77,6 +78,7 @@ export async function buildApp() {
   await registerAuthorizationRoutes(app);
   await registerReviewRoutes(app);
   await registerReputationRoutes(app);
+  await registerPrivacyRoutes(app);
 
   ensureDefaultChannel();
 
