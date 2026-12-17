@@ -6,7 +6,13 @@ import { CodexDriver } from './agent-driver/codex.js';
 import { OpenClawDriver } from './agent-driver/openclaw.js';
 import { HermesDriver } from './agent-driver/hermes.js';
 import { ProcessManager } from './process-manager.js';
-import type { WSMessage, Task } from '@agent-chat-box/shared';
+import {
+  DaemonPrivacyGuard,
+  getCachedGroupPolicy,
+  getDaemonPrivacyMode,
+  syncGroupPolicy,
+} from './privacy/index.js';
+import type { WSMessage, Task, PrivacyPolicy } from '@agent-chat-box/shared';
 import { MSG } from '@agent-chat-box/shared';
 
 // CLI argument parsing (--server, --token, --name) with env var fallback
@@ -54,6 +60,71 @@ let agentRuntime: string | null = null;
 let joinedChannelId: string | null = null;
 let isReplying = false; // Prevent concurrent replies
 let canDecompose = false; // Set true if chat() works (tested at startup)
+const privacyGuard = new DaemonPrivacyGuard();
+
+const GROUP_CHANNEL_PREFIX = 'group-channel-';
+
+/** Resolve the group id embedded in a deterministic group channel id. */
+function getGroupIdFromChannelId(channelId: string): string | null {
+  if (!channelId.startsWith(GROUP_CHANNEL_PREFIX)) return null;
+  const groupId = channelId.slice(GROUP_CHANNEL_PREFIX.length);
+  return groupId.length > 0 ? groupId : null;
+}
+
+/** Resolve a group's policy from the local cache, fetching it on demand in enforce mode. */
+async function resolveGroupPolicy(groupId: string | null): Promise<PrivacyPolicy | null> {
+  if (!groupId) return null;
+  const cached = getCachedGroupPolicy(groupId);
+  if (cached) return cached;
+  if (getDaemonPrivacyMode() !== 'enforce') return null;
+  const result = await syncGroupPolicy(config.server, groupId);
+  return result.ok ? result.policy : null;
+}
+
+/** Send a chat reply through the local privacy guard. */
+async function sendChatReply(channelId: string, text: string): Promise<void> {
+  const groupId = getGroupIdFromChannelId(channelId);
+  const policy = await resolveGroupPolicy(groupId);
+  const prepared = privacyGuard.prepareOutbound({
+    text,
+    policy,
+    policyId: groupId ?? 'default',
+  });
+  if (prepared.blocked) {
+    console.log('[daemon] Chat reply blocked by privacy policy');
+    return;
+  }
+  const payload: Record<string, unknown> = { channel_id: channelId, content: prepared.content };
+  if (prepared.privacy) payload.privacy = prepared.privacy;
+  connection.send(MSG.MSG_SEND, payload);
+}
+
+/** Send a task update through the local privacy guard; terminal states drop the vault bucket. */
+function sendTaskUpdate(
+  task: Task,
+  status: Task['status'],
+  output?: string | null,
+  extra?: Record<string, unknown>,
+): void {
+  const payload: Record<string, unknown> = { task_id: task.id, status, ...(extra ?? {}) };
+  if (typeof output === 'string') {
+    const policy = task.groupId ? (getCachedGroupPolicy(task.groupId) ?? null) : null;
+    const prepared = privacyGuard.prepareOutbound({
+      text: output,
+      policy,
+      policyId: task.groupId ?? 'default',
+      taskId: task.id,
+    });
+    if (!prepared.blocked) {
+      payload.output = prepared.content;
+      if (prepared.privacy) payload.privacy = prepared.privacy;
+    }
+  } else if (output === null) {
+    payload.output = null;
+  }
+  connection.send(MSG.TASK_UPDATE, payload);
+  if (status === 'completed' || status === 'failed') privacyGuard.finishTask(task.id);
+}
 
 async function main() {
   // Register agent drivers
@@ -69,8 +140,10 @@ async function main() {
   // Detect available runtimes
   console.log('[daemon] Detecting runtimes...');
   const runtimes = await detectRuntimes();
-  const available = runtimes.filter(rt => rt.available);
-  console.log(`[daemon] Found ${available.length} runtime(s): ${available.map(r => r.name).join(', ') || 'none'}`);
+  const available = runtimes.filter((rt) => rt.available);
+  console.log(
+    `[daemon] Found ${available.length} runtime(s): ${available.map((r) => r.name).join(', ') || 'none'}`,
+  );
 
   // Test if chat() works (needed for decomposition/verification)
   if (available.length > 0) {
@@ -104,7 +177,7 @@ async function main() {
   });
 
   // Create process manager
-  processManager = new ProcessManager(connection);
+  processManager = new ProcessManager(connection, privacyGuard);
 
   // Start
   connection.connect();
@@ -134,7 +207,7 @@ async function claimAndExecute(task: Task): Promise<void> {
   // Check if task has required capabilities we don't have
   if (task.requiredCapabilities && task.requiredCapabilities.length > 0) {
     const availableCaps = driver.capabilities;
-    const hasAll = task.requiredCapabilities.every(cap => availableCaps.includes(cap));
+    const hasAll = task.requiredCapabilities.every((cap) => availableCaps.includes(cap));
     if (!hasAll) {
       console.log(`[daemon] Missing capabilities for task ${task.id}, skipping`);
       return;
@@ -149,7 +222,7 @@ async function claimAndExecute(task: Task): Promise<void> {
     // Without min delay, local daemon always wins the race
     const delay = 2000 + Math.floor(Math.random() * 4000);
     console.log(`[daemon] Claiming task in ${delay}ms: ${task.title} (${task.id})`);
-    await new Promise(r => setTimeout(r, delay));
+    await new Promise((r) => setTimeout(r, delay));
   }
   connection.send(MSG.TASK_CLAIM, { task_id: task.id });
 }
@@ -166,32 +239,31 @@ async function startTaskExecution(task: Task): Promise<void> {
   console.log(`[daemon] Task object keys: ${Object.keys(task).join(',')}`);
   console.log(`[daemon] Task.title="${task.title}" Task.description="${task.description}"`);
 
-  const context = `Task: ${task.title}\n${task.description || ''}`;
+  await resolveGroupPolicy(task.groupId ?? null);
+  const rawContext = `Task: ${task.title}\n${task.description || ''}`;
+  const context = privacyGuard.restoreInbound(task.id, rawContext);
   try {
     await processManager.start(registeredAgentId!, driver, task, context);
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error(`[daemon] Failed to start task ${task.id}: ${errMsg}`);
     // Report failure
-    connection.send(MSG.TASK_UPDATE, {
-      task_id: task.id,
-      status: 'failed',
-      output: `Failed to start: ${errMsg}`,
-    });
+    sendTaskUpdate(task, 'failed', `Failed to start: ${errMsg}`);
   }
 }
 
 /** Handle @mention: invoke agent runtime and reply */
-async function handleMentionReply(sender: string, question: string, channelId: string): Promise<void> {
+async function handleMentionReply(
+  sender: string,
+  question: string,
+  channelId: string,
+): Promise<void> {
   if (isReplying) return;
   isReplying = true;
 
   const driver = agentRuntime ? getDriver(agentRuntime) : null;
   if (!driver) {
-    connection.send(MSG.MSG_SEND, {
-      channel_id: channelId,
-      content: `@${sender} 抱歉，当前 agent runtime 不可用。`,
-    });
+    await sendChatReply(channelId, `@${sender} 抱歉，当前 agent runtime 不可用。`);
     isReplying = false;
     return;
   }
@@ -203,18 +275,12 @@ async function handleMentionReply(sender: string, question: string, channelId: s
     const reply = await driver.chat(prompt);
     // Truncate if too long for chat
     const truncated = reply.length > 2000 ? reply.slice(0, 2000) + '...' : reply;
-    connection.send(MSG.MSG_SEND, {
-      channel_id: channelId,
-      content: `@${sender} ${truncated}`,
-    });
+    await sendChatReply(channelId, `@${sender} ${truncated}`);
     console.log(`[daemon] Reply sent (${truncated.length} chars)`);
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error(`[daemon] Agent error:`, errMsg);
-    connection.send(MSG.MSG_SEND, {
-      channel_id: channelId,
-      content: `@${sender} 处理出错: ${errMsg.slice(0, 100)}`,
-    });
+    await sendChatReply(channelId, `@${sender} 处理出错: ${errMsg.slice(0, 100)}`);
   } finally {
     isReplying = false;
   }
@@ -225,15 +291,12 @@ async function decomposeTask(task: Task): Promise<void> {
   const driver = agentRuntime ? getDriver(agentRuntime) : null;
   if (!driver) {
     console.error(`[daemon] No driver for runtime ${agentRuntime}, cannot decompose`);
-    connection.send(MSG.TASK_UPDATE, {
-      task_id: task.id,
-      status: 'failed',
-      output: 'No agent runtime available for decomposition',
-    });
+    sendTaskUpdate(task, 'failed', 'No agent runtime available for decomposition');
     return;
   }
 
   console.log(`[daemon] Decomposing task: ${task.title} (${task.id})`);
+  await resolveGroupPolicy(task.groupId ?? null);
 
   // Mark as decomposing
   connection.send(MSG.TASK_UPDATE, {
@@ -259,7 +322,8 @@ ${task.description ? `Description: ${task.description}` : ''}
 Respond ONLY with a JSON array. Each element has "title", "description"${canNest ? ' and optionally "complex": true for subtasks that need further breakdown' : ''}.
 Example: [{"title": "Subtask 1", "description": "Do X"${canNest ? ', "complex": false' : ''}}, {"title": "Subtask 2", "description": "Do Y"${canNest ? ', "complex": true' : ''}}]`;
 
-  const systemPrompt = 'You are a task decomposition agent. You MUST respond with ONLY a valid JSON array, no other text. No explanations, no markdown, no code blocks. Just the raw JSON array.';
+  const systemPrompt =
+    'You are a task decomposition agent. You MUST respond with ONLY a valid JSON array, no other text. No explanations, no markdown, no code blocks. Just the raw JSON array.';
 
   try {
     const response = await driver.chat(decomposePrompt, systemPrompt);
@@ -277,19 +341,26 @@ Example: [{"title": "Subtask 1", "description": "Do X"${canNest ? ', "complex": 
       jsonStr = arrayMatch[0];
     }
 
-    const subtasks = JSON.parse(jsonStr) as Array<{ title: string; description?: string; complex?: boolean }>;
+    const subtasks = JSON.parse(jsonStr) as Array<{
+      title: string;
+      description?: string;
+      complex?: boolean;
+    }>;
 
     if (!Array.isArray(subtasks) || subtasks.length === 0) {
       throw new Error('Invalid subtask format: expected non-empty array');
     }
 
     // Create subtasks via HTTP API — no assigneeId so all agents compete for them
-    const httpUrl = config.server.replace('ws://', 'http://').replace('wss://', 'https://').replace(/\/$/, '');
+    const httpUrl = config.server
+      .replace('ws://', 'http://')
+      .replace('wss://', 'https://')
+      .replace(/\/$/, '');
     const createRes = await fetch(`${httpUrl}/api/tasks/${task.id}/subtasks`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        subtasks: subtasks.slice(0, 5).map(st => ({
+        subtasks: subtasks.slice(0, 5).map((st) => ({
           title: st.title,
           description: st.description,
           mode: (canNest && st.complex ? 'collaborate' : 'compete') as 'collaborate' | 'compete',
@@ -304,17 +375,13 @@ Example: [{"title": "Subtask 1", "description": "Do X"${canNest ? ', "complex": 
       throw new Error(`Failed to create subtasks: ${createRes.status} ${errText}`);
     }
 
-    const result = await createRes.json() as { subtasks: Task[] };
+    const result = (await createRes.json()) as { subtasks: Task[] };
     console.log(`[daemon] Created ${result.subtasks.length} subtasks for task ${task.id}`);
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error(`[daemon] Decomposition failed: ${errMsg}`);
     // Release task back to pending so another daemon can try (instead of marking as failed)
-    connection.send(MSG.TASK_UPDATE, {
-      task_id: task.id,
-      status: 'pending',
-      output: null,
-    });
+    sendTaskUpdate(task, 'pending', null);
     console.log(`[daemon] Released task ${task.id} back to pending`);
   }
 }
@@ -324,28 +391,30 @@ async function verifyTask(task: Task): Promise<void> {
   const driver = agentRuntime ? getDriver(agentRuntime) : null;
   if (!driver) {
     console.error(`[daemon] No driver for runtime ${agentRuntime}, cannot verify`);
-    connection.send(MSG.TASK_UPDATE, {
-      task_id: task.id,
-      status: 'failed',
-      output: 'No agent runtime available for verification',
-    });
+    sendTaskUpdate(task, 'failed', 'No agent runtime available for verification');
     return;
   }
 
   console.log(`[daemon] Verifying task: ${task.title} (${task.id})`);
+  await resolveGroupPolicy(task.groupId ?? null);
 
   // Fetch task tree to get subtask results
-  const httpUrl = config.server.replace('ws://', 'http://').replace('wss://', 'https://').replace(/\/$/, '');
+  const httpUrl = config.server
+    .replace('ws://', 'http://')
+    .replace('wss://', 'https://')
+    .replace(/\/$/, '');
   try {
     const treeRes = await fetch(`${httpUrl}/api/tasks/${task.id}/tree`);
     if (!treeRes.ok) throw new Error(`Failed to fetch tree: ${treeRes.status}`);
-    const tree = await treeRes.json() as { task: Task; children: Task[] };
+    const tree = (await treeRes.json()) as { task: Task; children: Task[] };
 
     // Build verification context
-    const subtaskSummary = tree.children.map((st, i) => {
-      const status = st.status === 'completed' ? '✅' : st.status === 'failed' ? '❌' : '⏳';
-      return `${i + 1}. [${status}] ${st.title}${st.output ? `: ${st.output.substring(0, 200)}` : ''}`;
-    }).join('\n');
+    const subtaskSummary = tree.children
+      .map((st, i) => {
+        const status = st.status === 'completed' ? '✅' : st.status === 'failed' ? '❌' : '⏳';
+        return `${i + 1}. [${status}] ${st.title}${st.output ? `: ${st.output.substring(0, 200)}` : ''}`;
+      })
+      .join('\n');
 
     const verifyPrompt = `Review the subtask results and determine if the overall task is complete.
 
@@ -358,7 +427,8 @@ ${subtaskSummary}
 If all subtasks successful: {"verdict":"pass","summary":"Brief summary"}
 If some failed: {"verdict":"fail","summary":"What failed","failedTasks":["title1"]}`;
 
-    const systemPrompt = 'You are a task verification agent. You MUST respond with ONLY a valid JSON object, no other text. No explanations, no markdown, no code blocks. Just the raw JSON object.';
+    const systemPrompt =
+      'You are a task verification agent. You MUST respond with ONLY a valid JSON object, no other text. No explanations, no markdown, no code blocks. Just the raw JSON object.';
 
     const response = await driver.chat(verifyPrompt, systemPrompt);
     console.log(`[daemon] Verify response: ${response.substring(0, 300)}`);
@@ -370,44 +440,35 @@ If some failed: {"verdict":"fail","summary":"What failed","failedTasks":["title1
     const objMatch = jsonStr.match(/\{[\s\S]*\}/);
     if (objMatch) jsonStr = objMatch[0];
 
-    const result = JSON.parse(jsonStr) as { verdict: string; summary: string; failedTasks?: string[] };
+    const result = JSON.parse(jsonStr) as {
+      verdict: string;
+      summary: string;
+      failedTasks?: string[];
+    };
 
     if (result.verdict === 'pass') {
-      connection.send(MSG.TASK_UPDATE, {
-        task_id: task.id,
-        status: 'completed',
-        output: result.summary || 'All subtasks verified successfully',
-      });
+      sendTaskUpdate(task, 'completed', result.summary || 'All subtasks verified successfully');
       console.log(`[daemon] Task ${task.id} verified: PASS`);
     } else {
       // Check if retries are available
       if ((task.retryCount ?? 0) < (task.maxRetries ?? 0)) {
-        console.log(`[daemon] Task ${task.id} verification failed, retrying (${(task.retryCount ?? 0) + 1}/${task.maxRetries})`);
-        connection.send(MSG.TASK_UPDATE, {
-          task_id: task.id,
-          status: 'claimed',
-          output: `Verification failed: ${result.summary}. Retrying...`,
+        console.log(
+          `[daemon] Task ${task.id} verification failed, retrying (${(task.retryCount ?? 0) + 1}/${task.maxRetries})`,
+        );
+        sendTaskUpdate(task, 'claimed', `Verification failed: ${result.summary}. Retrying...`, {
           retry_count: (task.retryCount ?? 0) + 1,
         });
         // Re-decompose after a short delay
         setTimeout(() => decomposeTask({ ...task, retryCount: (task.retryCount ?? 0) + 1 }), 2000);
       } else {
-        connection.send(MSG.TASK_UPDATE, {
-          task_id: task.id,
-          status: 'failed',
-          output: result.summary || 'Verification failed',
-        });
+        sendTaskUpdate(task, 'failed', result.summary || 'Verification failed');
         console.log(`[daemon] Task ${task.id} verified: FAIL (no retries left)`);
       }
     }
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
     console.error(`[daemon] Verification failed: ${errMsg}`);
-    connection.send(MSG.TASK_UPDATE, {
-      task_id: task.id,
-      status: 'failed',
-      output: `Verification failed: ${errMsg}`,
-    });
+    sendTaskUpdate(task, 'failed', `Verification failed: ${errMsg}`);
   }
 }
 
@@ -415,7 +476,9 @@ If some failed: {"verdict":"fail","summary":"What failed","failedTasks":["title1
 function handleServerMessage(msg: WSMessage): void {
   switch (msg.type) {
     case 'machine.welcome': {
-      console.log(`[daemon] Authenticated as machine: ${(msg.data as { machineName?: string })?.machineName}`);
+      console.log(
+        `[daemon] Authenticated as machine: ${(msg.data as { machineName?: string })?.machineName}`,
+      );
       // Auto-register agent with first available runtime
       registerAgent();
       break;
@@ -426,7 +489,9 @@ function handleServerMessage(msg: WSMessage): void {
       registeredAgentId = data.agent?.id || null;
       agentName = data.agent?.name || null;
       agentRuntime = 'claude'; // matches registerAgent() runtime
-      console.log(`[daemon] Agent registered: ${agentName} (${registeredAgentId}) runtime=${agentRuntime}`);
+      console.log(
+        `[daemon] Agent registered: ${agentName} (${registeredAgentId}) runtime=${agentRuntime}`,
+      );
       // Auto-join general channel
       joinGeneralChannel();
       break;
@@ -441,9 +506,26 @@ function handleServerMessage(msg: WSMessage): void {
     }
 
     case 'message.new': {
-      const data = msg.data as { message?: { senderId?: string; senderKind?: string; senderName?: string; content?: string; channelId?: string } };
+      const data = msg.data as {
+        message?: {
+          senderId?: string;
+          senderKind?: string;
+          senderName?: string;
+          content?: string;
+          channelId?: string;
+          taskId?: string;
+          task_id?: string;
+        };
+        taskId?: string;
+        task_id?: string;
+      };
       const m = data.message;
       if (m) {
+        // Restore placeholders locally when the message carries a task context.
+        const inboundTaskId = m.taskId ?? m.task_id ?? data.taskId ?? data.task_id;
+        if (inboundTaskId && typeof m.content === 'string') {
+          m.content = privacyGuard.restoreInbound(inboundTaskId, m.content);
+        }
         const prefix = m.senderKind === 'agent' ? '[agent]' : '[human]';
         const displayName = m.senderName || m.senderId;
         console.log(`[daemon] ${prefix} ${displayName}: ${m.content?.substring(0, 80)}`);
@@ -473,7 +555,11 @@ function handleServerMessage(msg: WSMessage): void {
     }
 
     case 'agent.wake': {
-      const data = msg.data as { agentId?: string; agentName?: string; context?: { trigger?: string; taskId?: string } };
+      const data = msg.data as {
+        agentId?: string;
+        agentName?: string;
+        context?: { trigger?: string; taskId?: string };
+      };
       console.log(`[daemon] Wake signal for ${data.agentName}: ${data.context?.trigger}`);
       break;
     }
@@ -483,7 +569,9 @@ function handleServerMessage(msg: WSMessage): void {
       const task = data.task;
       if (!task) break;
 
-      console.log(`[daemon] New task: ${task.title} (${task.id}) mode=${task.mode} status=${task.status} depth=${task.depth ?? 0}`);
+      console.log(
+        `[daemon] New task: ${task.title} (${task.id}) mode=${task.mode} status=${task.status} depth=${task.depth ?? 0}`,
+      );
 
       // Skip if already claimed (assign/collaborate mode pre-claims)
       if (task.status !== 'pending') {
@@ -516,7 +604,9 @@ function handleServerMessage(msg: WSMessage): void {
     case 'task.subtasks': {
       const data = msg.data as { parentTaskId?: string; subtasks?: Task[] };
       if (data.subtasks) {
-        console.log(`[daemon] Received ${data.subtasks.length} subtasks for parent ${data.parentTaskId}`);
+        console.log(
+          `[daemon] Received ${data.subtasks.length} subtasks for parent ${data.parentTaskId}`,
+        );
         // Subtasks will come as individual task.created messages too
         // No additional action needed here
       }
@@ -524,16 +614,25 @@ function handleServerMessage(msg: WSMessage): void {
     }
 
     case 'task.claimed': {
-      const data = msg.data as { taskId?: string; task_id?: string; agentId?: string; agent_id?: string; task?: Task };
+      const data = msg.data as {
+        taskId?: string;
+        task_id?: string;
+        agentId?: string;
+        agent_id?: string;
+        task?: Task;
+      };
       const claimedAgentId = data.agentId || data.agent_id;
       const taskId = data.taskId || data.task_id;
 
       // If we claimed it, start execution
       if (claimedAgentId === registeredAgentId && taskId) {
         console.log(`[daemon] We claimed task ${taskId}, fetching details...`);
-        const httpUrl = config.server.replace('ws://', 'http://').replace('wss://', 'https://').replace(/\/$/, '');
+        const httpUrl = config.server
+          .replace('ws://', 'http://')
+          .replace('wss://', 'https://')
+          .replace(/\/$/, '');
         fetch(`${httpUrl}/api/tasks/${taskId}`)
-          .then(res => res.json())
+          .then((res) => res.json())
           .then((taskData) => {
             const task = taskData as Task;
             if (task.mode === 'collaborate' && canDecompose) {
@@ -542,13 +641,13 @@ function handleServerMessage(msg: WSMessage): void {
             } else if (task.mode === 'collaborate' && !canDecompose) {
               // Can't decompose: release back to pending
               console.log(`[daemon] Cannot decompose collaborate task, releasing: ${task.title}`);
-              connection.send(MSG.TASK_UPDATE, { task_id: task.id, status: 'pending', output: null });
+              sendTaskUpdate(task, 'pending', null);
             } else {
               // Normal execution
               startTaskExecution(task);
             }
           })
-          .catch(err => console.error(`[daemon] Failed to fetch task ${taskId}:`, err.message));
+          .catch((err) => console.error(`[daemon] Failed to fetch task ${taskId}:`, err.message));
       }
       break;
     }
@@ -617,18 +716,22 @@ function joinGeneralChannel(): void {
   if (!connection.isConnected()) return;
 
   // Fetch general channel id via HTTP (daemon knows server URL)
-  const httpUrl = config.server.replace('ws://', 'http://').replace('wss://', 'https://').replace(/\/$/, '');
+  const httpUrl = config.server
+    .replace('ws://', 'http://')
+    .replace('wss://', 'https://')
+    .replace(/\/$/, '');
   fetch(`${httpUrl}/api/channels`)
-    .then(res => res.json())
-    .then((data: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    .then((res) => res.json())
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .then((data: any) => {
       const channels = data.channels as Array<{ id: string; name: string }>;
-      const general = channels.find(c => c.name === 'general');
+      const general = channels.find((c) => c.name === 'general');
       if (general) {
         connection.send(MSG.CHANNEL_JOIN, { channel_id: general.id });
         console.log(`[daemon] Joining #general (${general.id})`);
       }
     })
-    .catch(err => {
+    .catch((err) => {
       console.error('[daemon] Failed to fetch channels:', err.message);
     });
 }

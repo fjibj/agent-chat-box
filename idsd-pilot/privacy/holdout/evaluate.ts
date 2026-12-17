@@ -56,7 +56,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { execSync } from 'child_process';
 import Fastify from 'fastify';
 import fastifyCors from '@fastify/cors';
@@ -213,9 +213,49 @@ function getPath(obj: any, dotPath: string): any {
 // 检查执行
 // ============================================================
 
+// Lazily start the app on an ephemeral port so unit scripts (daemon-side checks)
+// can reach the same in-process server over real HTTP.
+let sharedServerUrl: string | null = null;
+async function ensureServer(app: any): Promise<string> {
+  if (sharedServerUrl) return sharedServerUrl;
+  await app.listen({ port: 0, host: '127.0.0.1' });
+  const addr = app.server.address();
+  const port = addr && typeof addr === 'object' ? addr.port : 0;
+  sharedServerUrl = `http://127.0.0.1:${port}`;
+  return sharedServerUrl;
+}
+
+async function runUnitCheck(
+  app: any,
+  check: Record<string, any>,
+  ctx: Record<string, any>,
+  name: string,
+) {
+  const unitFile = path.join(holdoutDir, 'units', String(check.unit));
+  if (!fs.existsSync(unitFile)) {
+    return { name, pass: false, detail: `unit script not found: ${check.unit}` };
+  }
+  try {
+    const serverUrl = await ensureServer(app);
+    const mod = await import(pathToFileURL(unitFile).href);
+    const fn = mod.default;
+    if (typeof fn !== 'function') {
+      return { name, pass: false, detail: `unit ${check.unit} has no default export` };
+    }
+    const res = await fn({ vars: ctx, serverUrl });
+    return { name, pass: Boolean(res && res.pass), detail: (res && res.detail) || (res && res.pass ? 'ok' : 'unit failed') };
+  } catch (err) {
+    return { name, pass: false, detail: `unit threw: ${(err as Error).message}` };
+  }
+}
+
 async function runCheck(app: any, check: Record<string, any>, ctx: Record<string, any>) {
   if (typeof check.delayMs === 'number' && check.delayMs > 0) {
     await new Promise((resolve) => setTimeout(resolve, check.delayMs));
+  }
+  if (typeof check.unit === 'string') {
+    const unitName = check.name || `unit ${check.unit}`;
+    return runUnitCheck(app, check, ctx, unitName);
   }
   const method = String(check.method || 'GET').toUpperCase();
   const url = substitute(check.url, ctx);
@@ -432,6 +472,14 @@ async function main() {
     console.log(`Pass rate:       ${rate.toFixed(1)}%`);
   }
   console.log('='.repeat(56));
+
+  if (sharedServerUrl) {
+    try {
+      await app.close();
+    } catch {
+      /* ignore */
+    }
+  }
 
   const baselineOk = baseline === null || (baseline.test && baseline.typecheck);
   if (results.failed > 0 || !baselineOk) process.exit(1);

@@ -91,6 +91,30 @@ phases:
       boundary 18（含前序 44 个回归）。基线门禁 test/typecheck 均 true。
       对比 slice3-baseline 49/56（7 个门槛专属场景失败）。
 
+  - name: slice4-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 4：Daemon 本地脱敏 + vault（packages/daemon/src/privacy/ 五个模块 +
+      接入 daemon 发送路径）。考卷 13 个新场景；评估器新增 check.unit（直接 import
+      daemon 模块跑断言，必要时临时 listen 真实端口供 policy-sync 访问）。
+      空实现基线 slice4-baseline：56/69（13 个新场景均因模块不存在而挂，前序 56 个全绿）。
+      构建代理交付：vault.ts / local-classify.ts / local-redact.ts / policy-sync.ts /
+      guard.ts / index.ts；process-manager.ts 与 index.ts 接入 guard；
+      tests/unit/daemon-privacy.test.ts（30 例）。
+      门禁：npm test 564（根 106 + server 404 + web 54）、typecheck、lint 0 errors / 54 warnings、
+      quality:gates 3/3。
+
+  - name: slice4-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice4-v1：69/69（100%）一次通过——success 28、failure 18、
+      boundary 23（含前序 56 个回归）。基线门禁 test/typecheck 均 true。
+      对比 slice4-baseline 56/69（13 个 daemon 场景失败）。
+
 version_tags:
   - slice0-sanity
   - slice1-baseline
@@ -99,3 +123,5 @@ version_tags:
   - slice2-v1
   - slice3-baseline
   - slice3-v1
+  - slice4-baseline
+  - slice4-v1

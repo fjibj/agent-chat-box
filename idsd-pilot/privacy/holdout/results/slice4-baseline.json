@@ -1,0 +1,2052 @@
+{
+  "version": "slice4-baseline",
+  "total": 69,
+  "passed": 56,
+  "failed": 13,
+  "manual": 0,
+  "baseline": {
+    "test": true,
+    "typecheck": true
+  },
+  "scenarios": [
+    {
+      "name": "classify-api-key-l3",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "含 API Key 判为 L3",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-bank-card-l3",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "含银行卡号判为 L3",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-email-l2",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "含邮箱判为 L2",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-id-card-l3",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "含身份证号判为 L3",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-mixed-max-level",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "多种实体取最高级别",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-phone-l2",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "含手机号判为 L2",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-plain-text-l1",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "普通文本判为 L1",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "daemon-guard-enforce-redact-restore",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "enforce：prepareOutbound 脱敏 → vault → restoreInbound → finishTask 清理",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\guard.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\guard-enforce-redact-restore.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-local-redact-hash-drop",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "redactLocal：hash / drop 写法与 entities 过滤",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\local-redact.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\local-redact-modes.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-local-redact-placeholder",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "classifyLocal 与 shared classifyText 一致；redactLocal(placeholder) 编号/映射/级别正确",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\local-classify.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\local-redact-placeholder.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-policy-sync-fetch-cache",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "设置群隐私策略（供同步）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512293542-ilbw40/privacy → 200"
+        },
+        {
+          "name": "syncGroupPolicy 走真 HTTP：拉取 / 缓存 / force 刷新 / ws 地址转换",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\policy-sync.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\policy-sync-fetch-cache.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-vault-save-restore",
+      "category": "success",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "vault：save 后 has/restore 正常，未知占位符与无映射任务原样",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\vault.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\vault-save-restore.ts"
+        }
+      ]
+    },
+    {
+      "name": "enforce-allow-within-limit",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "把 max_inbound_level 设为 L3",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512293584-j1552c/privacy → 200"
+        },
+        {
+          "name": "enforce 下没超限的消息原样放行",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293584-j1552c/messages → 201"
+        },
+        {
+          "name": "审计记录 decision=allow",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293584-j1552c → 200"
+        }
+      ]
+    },
+    {
+      "name": "enforce-audit-filter-deny",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群（默认策略：max_inbound L1，不自动脱敏）",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "发一条带手机号的消息 → 403",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293603-zllwrv/messages → 403"
+        },
+        {
+          "name": "按 decision=deny 能查到这条",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293603-zllwrv&decision=deny → 200"
+        },
+        {
+          "name": "按 decision=allow 查不到",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293603-zllwrv&decision=allow → 200"
+        }
+      ]
+    },
+    {
+      "name": "enforce-redact-drop-mode",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "配置：max_inbound L1 + 自动脱敏手机号（drop）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512293618-xc2x0f/privacy → 200"
+        },
+        {
+          "name": "drop 模式把手机号删掉，其余文本原样",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293618-xc2x0f/messages → 201"
+        }
+      ]
+    },
+    {
+      "name": "enforce-redact-hash-mode",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "配置：max_inbound L1 + 自动脱敏手机号（hash）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512293633-xtcxqn/privacy → 200"
+        },
+        {
+          "name": "hash 模式的占位符是 PHONE_<8 位十六进制>",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293633-xtcxqn/messages → 201"
+        }
+      ]
+    },
+    {
+      "name": "enforce-redact-placeholder",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "配置：max_inbound L1 + 自动脱敏手机号（placeholder）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512293651-05iktj/privacy → 200"
+        },
+        {
+          "name": "发一条超限的手机号消息 → 脱敏后放行",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293651-05iktj/messages → 201"
+        },
+        {
+          "name": "审计记录 decision=redact",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293651-05iktj → 200"
+        }
+      ]
+    },
+    {
+      "name": "enforce-redact-two-placeholders",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "配置：max_inbound L1 + 自动脱敏手机号（placeholder）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512293666-py1w9y/privacy → 200"
+        },
+        {
+          "name": "两个手机号 → PHONE_1 / PHONE_2",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293666-py1w9y/messages → 201"
+        },
+        {
+          "name": "审计记了 2 个 PHONE",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293666-py1w9y → 200"
+        }
+      ]
+    },
+    {
+      "name": "message-send-default-channel-audit",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "向默认频道发一条带手机号的消息",
+          "pass": true,
+          "detail": "POST /api/channels/channel-general/messages → 201"
+        },
+        {
+          "name": "审计只有这一条",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?channel=chat → 200"
+        },
+        {
+          "name": "非群频道策略为 default",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?channel=chat → 200"
+        }
+      ]
+    },
+    {
+      "name": "message-send-stamps-level-and-audit",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群里发一条带身份证号的消息",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293697-9atgwb/messages → 201"
+        },
+        {
+          "name": "审计里多了一条不含原文的记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293697-9atgwb → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-audit-filter-and-order",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群 A",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "创建群 B",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群 A 发一条带手机号的消息",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293710-o76we5/messages → 201"
+        },
+        {
+          "name": "群 A 再发一条带身份证号的消息",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293710-o76we5/messages → 201"
+        },
+        {
+          "name": "群 B 发一条带邮箱的消息",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512293712-fvtlym/messages → 201"
+        },
+        {
+          "name": "按群 A 过滤：正好两条，新的在前",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293710-o76we5 → 200"
+        },
+        {
+          "name": "limit=1 只取最新一条",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293710-o76we5&limit=1 → 200"
+        },
+        {
+          "name": "按群 B 过滤：只有自己那一条",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512293712-fvtlym → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-default-policy",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "读取未配置的隐私策略得到默认值",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512294845-nzq2vz/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-partial-merge",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "只写部分字段",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512294857-nus9qq/privacy → 200"
+        },
+        {
+          "name": "读回是合并后的完整策略",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512294857-nus9qq/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-roundtrip",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "写入完整隐私策略",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512294870-40hc5m/privacy → 200"
+        },
+        {
+          "name": "读回来字段一致",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512294870-40hc5m/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "slice0-sanity-health-and-group-create",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "健康检查",
+          "pass": true,
+          "detail": "GET /api/health → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群列表能看到新群",
+          "pass": true,
+          "detail": "GET /api/groups?team_id=team-default → 200"
+        },
+        {
+          "name": "群详情返回频道",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512294884-dv7mmy → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-allow-trusted-team",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/e1461190-a521-4c58-833c-6c8d27aca97b → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512294933-so2xxj/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512294933-so2xxj/contract → 200"
+        },
+        {
+          "name": "隐私门槛：code 能力 L3 / min_trust 0.5",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512294933-so2xxj/privacy → 200"
+        },
+        {
+          "name": "发布热身任务（无能力要求）",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512294933-so2xxj/tasks → 201"
+        },
+        {
+          "name": "B 队领取热身任务（自动批准）",
+          "pass": true,
+          "detail": "POST /api/tasks/e5e765d5-6c0b-4db7-b0ad-628c30d0dee1/group-claim → 200"
+        },
+        {
+          "name": "完成热身任务",
+          "pass": true,
+          "detail": "PATCH /api/tasks/e5e765d5-6c0b-4db7-b0ad-628c30d0dee1 → 200"
+        },
+        {
+          "name": "B 队信誉分 = 1",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512294933-so2xxj/reputation/team-1797512294895-q7bzqw → 200"
+        },
+        {
+          "name": "发布要求 code 能力的任务",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512294933-so2xxj/tasks → 201"
+        },
+        {
+          "name": "信誉达标 → 自动批准且 privacy.decision=allow",
+          "pass": true,
+          "detail": "POST /api/tasks/f0c4d3ac-b694-43d9-a282-4307b123637e/group-claim → 200"
+        },
+        {
+          "name": "任务已归 B 队",
+          "pass": true,
+          "detail": "GET /api/tasks/f0c4d3ac-b694-43d9-a282-4307b123637e → 200"
+        },
+        {
+          "name": "审计一条 allow",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512294933-so2xxj&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-level-within-max",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/d3c30a34-716b-40f7-96ff-4697daeba708 → 200"
+        },
+        {
+          "name": "创建群（默认契约：manual）",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295013-ia62f9/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "隐私门槛：code 能力 L3 / min_trust 0",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295013-ia62f9/privacy → 200"
+        },
+        {
+          "name": "发布任务：描述带身份证号（L3）",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295013-ia62f9/tasks → 201"
+        },
+        {
+          "name": "L3 正好在上限 L3 → allow",
+          "pass": true,
+          "detail": "POST /api/tasks/ad3f0b9b-7279-463f-b2d9-b6d89346fe7b/group-claim → 200"
+        },
+        {
+          "name": "审计：level=L3、entity_counts 记到身份证 1 个",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295013-ia62f9&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-require-approval",
+      "category": "success",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/53be87cd-916e-4993-b66b-94fbae5066bc → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295076-wwwbgn/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0（没有门槛时本会自动批准）",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295076-wwwbgn/contract → 200"
+        },
+        {
+          "name": "隐私门槛：code 能力 L3 / min_trust 0.5",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295076-wwwbgn/privacy → 200"
+        },
+        {
+          "name": "发布要求 code 能力的任务",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295076-wwwbgn/tasks → 201"
+        },
+        {
+          "name": "B 队信誉 0 不达 min_trust → 强制人工审批",
+          "pass": true,
+          "detail": "POST /api/tasks/aff3bd56-5a28-42b6-a6fe-5c8bc2e974d4/group-claim → 200"
+        },
+        {
+          "name": "任务停在 pending_authorization",
+          "pass": true,
+          "detail": "GET /api/tasks/aff3bd56-5a28-42b6-a6fe-5c8bc2e974d4 → 200"
+        },
+        {
+          "name": "审计按 decision=require_approval 查得到",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295076-wwwbgn&channel=task&decision=require_approval → 200"
+        },
+        {
+          "name": "没有 allow 记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295076-wwwbgn&channel=task&decision=allow → 200"
+        },
+        {
+          "name": "人工批准该审批请求",
+          "pass": true,
+          "detail": "POST /api/authorizations/d17cc201-8859-4d6d-a5bf-7b7c510008d4/approve → 200"
+        },
+        {
+          "name": "批准后任务变成 claimed",
+          "pass": true,
+          "detail": "GET /api/tasks/aff3bd56-5a28-42b6-a6fe-5c8bc2e974d4 → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-missing-text",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "缺 text 返回 400",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 400"
+        },
+        {
+          "name": "text 不是字符串返回 400",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 400"
+        }
+      ]
+    },
+    {
+      "name": "daemon-guard-enforce-policy-missing",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "enforce 拿不到策略 → blocked / policy_unavailable，不写 vault",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\guard.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\guard-enforce-policy-missing.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-policy-sync-errors",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "syncGroupPolicy：404 / 不可达都不抛不缓存、不覆盖已有缓存",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\policy-sync.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\policy-sync-errors.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-vault-no-cross-task-restore",
+      "category": "failure",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "vault：任务间还原互不串台，drop 只影响自己",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\vault.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\vault-isolation.ts"
+        }
+      ]
+    },
+    {
+      "name": "enforce-bogus-mode-is-observe",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "契约 max_inbound=L1，不自动脱敏",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295171-h9ywyq/privacy → 200"
+        },
+        {
+          "name": "非法 PRIVACY_MODE 按 observe：不拦不改",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295171-h9ywyq/messages → 201"
+        },
+        {
+          "name": "审计是一条 observe 的 allow",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295171-h9ywyq → 200"
+        }
+      ]
+    },
+    {
+      "name": "enforce-deny-no-autoredact",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群（默认策略：max_inbound L1，auto_redact=false）",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "超限且不允许脱敏 → 403 PRIVACY_DENIED",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295186-8r9ibr/messages → 403"
+        },
+        {
+          "name": "被拒的消息没有落库",
+          "pass": true,
+          "detail": "GET /api/channels/group-channel-group-1797512295186-8r9ibr/messages → 200"
+        },
+        {
+          "name": "审计里有一条 deny，id 与 403 返回的 audit_id 一致",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295186-8r9ibr → 200"
+        }
+      ]
+    },
+    {
+      "name": "enforce-deny-still-above-after-partial-redact",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "配置：max_inbound L1 + 只脱敏手机号",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295198-l2uos0/privacy → 200"
+        },
+        {
+          "name": "手机号能脱、身份证脱不掉 → 仍是 403",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295198-l2uos0/messages → 403"
+        },
+        {
+          "name": "消息没有落库",
+          "pass": true,
+          "detail": "GET /api/channels/group-channel-group-1797512295198-l2uos0/messages → 200"
+        },
+        {
+          "name": "审计是 deny，level=L3",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295198-l2uos0 → 200"
+        }
+      ]
+    },
+    {
+      "name": "message-post-validation",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "带电话的消息发成功（先证明频道是好的）",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295212-k9sx6o/messages → 201"
+        },
+        {
+          "name": "缺 content 返回 400",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295212-k9sx6o/messages → 400"
+        },
+        {
+          "name": "往不存在的频道发消息返回 404",
+          "pass": true,
+          "detail": "POST /api/channels/channel-does-not-exist/messages → 404"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-level",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "非法 default_level 被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295228-u7balb/privacy → 400"
+        },
+        {
+          "name": "非法 max_inbound_level 被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295228-u7balb/privacy → 400"
+        },
+        {
+          "name": "策略没有被改动",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295228-u7balb/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-min-trust",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "min_trust=1.5 被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295237-z1nhdj/privacy → 400"
+        },
+        {
+          "name": "min_trust=-0.1 被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295237-z1nhdj/privacy → 400"
+        },
+        {
+          "name": "策略没有被改动",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295237-z1nhdj/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-outbound-mode",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "outbound.mode 非法被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295248-66d07s/privacy → 400"
+        },
+        {
+          "name": "outbound.entities 非法实体类型被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295248-66d07s/privacy → 400"
+        },
+        {
+          "name": "策略没有被改动",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295248-66d07s/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-invalid-version",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "version=2 被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295259-jmhbj3/privacy → 400"
+        },
+        {
+          "name": "策略没有被改动",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295259-jmhbj3/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-missing-object",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "body 里没有 privacy 对象",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295272-5lp930/privacy → 400"
+        },
+        {
+          "name": "privacy 不是对象",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295272-5lp930/privacy → 400"
+        }
+      ]
+    },
+    {
+      "name": "privacy-put-unknown-capability",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "能力名不在 shared_capabilities 里被拒",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295282-2bzo5e/privacy → 400"
+        },
+        {
+          "name": "策略没有被改动",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295282-2bzo5e/privacy → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-unknown-group-404",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "读不存在群的隐私策略",
+          "pass": true,
+          "detail": "GET /api/groups/group-does-not-exist/privacy → 404"
+        },
+        {
+          "name": "写不存在群的隐私策略",
+          "pass": true,
+          "detail": "PUT /api/groups/group-does-not-exist/privacy → 404"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-deny-default-level-raises",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/1d89fb65-c2a2-4ec0-8ae3-3266754bbfb0 → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295341-t748nk/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "隐私：default_level=L2，门槛 code L1 / min_trust 0",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295341-t748nk/privacy → 200"
+        },
+        {
+          "name": "发布任务：只有普通文本（分类为 L1）",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295341-t748nk/tasks → 201"
+        },
+        {
+          "name": "任务级别被 default_level 抬到 L2 → 超 L1 上限 → 403",
+          "pass": true,
+          "detail": "POST /api/tasks/d8538143-5c1c-4af6-8687-0a42e2895734/group-claim → 403"
+        },
+        {
+          "name": "审计：level=L2、entity_counts 为空对象",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295341-t748nk&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-deny-level-exceeded",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/87dbefb5-45d0-4ac0-8af3-d9808601ee30 → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295404-aq4jsw/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295404-aq4jsw/contract → 200"
+        },
+        {
+          "name": "隐私门槛：code 能力 L1 / min_trust 0",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295404-aq4jsw/privacy → 200"
+        },
+        {
+          "name": "发布任务：描述带手机号（L2）",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295404-aq4jsw/tasks → 201"
+        },
+        {
+          "name": "L2 超过能力上限 L1 → 403 PRIVACY_DENIED",
+          "pass": true,
+          "detail": "POST /api/tasks/4cdc3c2b-2777-4973-a315-c7e5e58e78be/group-claim → 403"
+        },
+        {
+          "name": "任务仍是 pending",
+          "pass": true,
+          "detail": "GET /api/tasks/4cdc3c2b-2777-4973-a315-c7e5e58e78be → 200"
+        },
+        {
+          "name": "没有创建授权请求",
+          "pass": true,
+          "detail": "GET /api/authorizations/pending → 200"
+        },
+        {
+          "name": "审计一条 deny，detail 对得上",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295404-aq4jsw&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-deny-strictest-capability",
+      "category": "failure",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/2dc17449-7e7a-4707-85bc-68aa7d46e6f3 → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295465-ug3a1g/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295465-ug3a1g/contract → 200"
+        },
+        {
+          "name": "门槛：code L3 / review L1",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295465-ug3a1g/privacy → 200"
+        },
+        {
+          "name": "发布任务：要求 code+review，描述带手机号",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295465-ug3a1g/tasks → 201"
+        },
+        {
+          "name": "取最严上限 L1，L2 超限 → 403",
+          "pass": true,
+          "detail": "POST /api/tasks/1adb55fb-adb9-4269-869c-e207f024330c/group-claim → 403"
+        },
+        {
+          "name": "审计一条 deny：L2 / capability_level_exceeded",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295465-ug3a1g&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "audit-no-plaintext",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "发一条带身份证号与手机号的消息",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295486-aamxzo/messages → 201"
+        },
+        {
+          "name": "审计里只有哈希与计数，没有原文",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295486-aamxzo → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-entities-filter",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "只检测指定实体类型",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        },
+        {
+          "name": "不指定 entities 时全部检测",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-id-card-not-phone",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "身份证里的数字串不会被当成手机号",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "classify-two-phones-count",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "两个手机号计数为 2",
+          "pass": true,
+          "detail": "POST /api/privacy/classify → 200"
+        }
+      ]
+    },
+    {
+      "name": "contract-privacy-preserves-other-fields",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "没配隐私前：旧契约字段可读",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295524-wtryyu/contract → 200"
+        },
+        {
+          "name": "写隐私策略（只写 default_level）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295524-wtryyu/privacy → 200"
+        },
+        {
+          "name": "原契约字段一个不少，且能看到 privacy 段",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295524-wtryyu/contract → 200"
+        },
+        {
+          "name": "群详情仍然正常",
+          "pass": true,
+          "detail": "GET /api/groups/group-1797512295524-wtryyu → 200"
+        }
+      ]
+    },
+    {
+      "name": "daemon-guard-enforce-no-autoredact",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "enforce 且 auto_redact=false：不 blocked，文本原样，标签 redacted=false",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\guard.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\guard-enforce-no-autoredact.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-guard-invalid-mode-is-observe",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "PRIVACY_MODE=bogus：按 observe 处理",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\guard.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\guard-invalid-mode.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-guard-observe-no-rewrite",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "observe（不设 PRIVACY_MODE）：只打标签、不改写、不写 vault",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\guard.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\guard-observe.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-guard-off-bypass",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "off：完全旁路，返回 {content: 原文}，无 privacy、不 blocked、不写 vault",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\guard.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\guard-off.ts"
+        }
+      ]
+    },
+    {
+      "name": "daemon-vault-longest-placeholder",
+      "category": "boundary",
+      "status": "FAIL",
+      "checks": [
+        {
+          "name": "vault：PHONE_10 不被 PHONE_1 截胡，重复出现都还原对",
+          "pass": false,
+          "detail": "unit threw: Cannot find module 'D:\\claudecode\\MyAICodes\\agent-chat-box\\packages\\daemon\\src\\privacy\\vault.js' imported from D:\\claudecode\\MyAICodes\\agent-chat-box\\idsd-pilot\\privacy\\holdout\\units\\vault-longest-placeholder.ts"
+        }
+      ]
+    },
+    {
+      "name": "enforce-default-channel-denied",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "默认频道发带手机号的消息 → enforce 下按默认策略拒绝",
+          "pass": true,
+          "detail": "POST /api/channels/channel-general/messages → 403"
+        },
+        {
+          "name": "审计里有一条 policy_id=default 的 deny",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?channel=chat&decision=deny → 200"
+        }
+      ]
+    },
+    {
+      "name": "message-content-not-rewritten-in-observe",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "群契约把 max_inbound_level 设成 L1（比消息级别低）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295628-rllka4/privacy → 200"
+        },
+        {
+          "name": "observe 模式下超级别的消息也不拦不改",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295628-rllka4/messages → 201"
+        },
+        {
+          "name": "审计里仍然只是一条 allow 的观测记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295628-rllka4 → 200"
+        }
+      ]
+    },
+    {
+      "name": "message-readback-keeps-privacy-label",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "发一条带手机号的消息",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295643-tzj5ao/messages → 201"
+        },
+        {
+          "name": "读回频道消息，标签还在",
+          "pass": true,
+          "detail": "GET /api/channels/group-channel-group-1797512295643-tzj5ao/messages → 200"
+        }
+      ]
+    },
+    {
+      "name": "observe-default-unchanged",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "契约 max_inbound=L1（比消息级别低）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295655-5iyvfj/privacy → 200"
+        },
+        {
+          "name": "默认（不设 PRIVACY_MODE）仍是 observe：只记不拦",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295655-5iyvfj/messages → 201"
+        },
+        {
+          "name": "审计仍是 observe 的 allow",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295655-5iyvfj → 200"
+        }
+      ]
+    },
+    {
+      "name": "privacy-mode-off-bypass",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "off 模式发带身份证号的消息：201 且不打标签",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295672-d4z27t/messages → 201"
+        },
+        {
+          "name": "off 模式不写审计",
+          "pass": true,
+          "detail": "GET /api/privacy/audit → 200"
+        }
+      ]
+    },
+    {
+      "name": "redact-level-stays-original",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "配置：max_inbound L1 + 自动脱敏手机号（placeholder）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295683-17lnak/privacy → 200"
+        },
+        {
+          "name": "脱敏放行后 privacy.level 仍是原级别 L2",
+          "pass": true,
+          "detail": "POST /api/channels/group-channel-group-1797512295683-17lnak/messages → 201"
+        },
+        {
+          "name": "读回频道消息：内容是脱敏后的，标签还在",
+          "pass": true,
+          "detail": "GET /api/channels/group-channel-group-1797512295683-17lnak/messages → 200"
+        }
+      ]
+    },
+    {
+      "name": "slice0-sanity-unknown-group-404",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "读不存在的群",
+          "pass": true,
+          "detail": "GET /api/groups/group-does-not-exist → 404"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-no-capability-levels",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/9b4d5671-dac4-4b42-aa04-20ce17f125a6 → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295745-21bj1n/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295745-21bj1n/contract → 200"
+        },
+        {
+          "name": "隐私只设了别的字段，capability_levels 为空",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295745-21bj1n/privacy → 200"
+        },
+        {
+          "name": "发布要求 code 能力的任务",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295745-21bj1n/tasks → 201"
+        },
+        {
+          "name": "没有 capability_levels → 不被门槛覆盖，照旧自动批准",
+          "pass": true,
+          "detail": "POST /api/tasks/7f310acc-2dfe-4b23-9745-ad9ff908e8d3/group-claim → 200"
+        },
+        {
+          "name": "没有 task 审计记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295745-21bj1n&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-observe-unchanged",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/ef889802-c776-414e-b968-e66ad4ebeb7d → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295806-3vifnt/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295806-3vifnt/contract → 200"
+        },
+        {
+          "name": "门槛：code L1 / min_trust 1（enforce 下会把 B 队挡去审批）",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295806-3vifnt/privacy → 200"
+        },
+        {
+          "name": "发布要求 code 能力的任务",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295806-3vifnt/tasks → 201"
+        },
+        {
+          "name": "observe（不设 PRIVACY_MODE）下门槛不生效 → 照旧自动批准",
+          "pass": true,
+          "detail": "POST /api/tasks/a42a886c-7614-48a0-95bc-be8d76e39970/group-claim → 200"
+        },
+        {
+          "name": "没有 task 审计记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295806-3vifnt&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-off-bypass",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/6b888010-01b5-48d4-a9b3-e0fddcb6634e → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295870-1bm1rz/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295870-1bm1rz/contract → 200"
+        },
+        {
+          "name": "门槛：code L1 / min_trust 1",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295870-1bm1rz/privacy → 200"
+        },
+        {
+          "name": "发布要求 code 能力的任务",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295870-1bm1rz/tasks → 201"
+        },
+        {
+          "name": "PRIVACY_MODE=off 完全旁路 → 照旧自动批准",
+          "pass": true,
+          "detail": "POST /api/tasks/2272d956-cbd5-468d-ba0a-2733e5afc9c8/group-claim → 200"
+        },
+        {
+          "name": "审计为空",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295870-1bm1rz → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-strictest-min-trust",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/aca92cd6-cfb6-4eb7-b10c-d949d4aad49c → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295930-7hnqs3/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295930-7hnqs3/contract → 200"
+        },
+        {
+          "name": "门槛：code L3/0 与 review L3/1",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295930-7hnqs3/privacy → 200"
+        },
+        {
+          "name": "发布要求 code+review 的任务（普通文本）",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295930-7hnqs3/tasks → 201"
+        },
+        {
+          "name": "合并后的 min_trust=1，B 队信誉 0 → require_approval",
+          "pass": true,
+          "detail": "POST /api/tasks/7c287b1f-24b7-4963-b4ed-bf0ef40b4ee2/group-claim → 200"
+        },
+        {
+          "name": "审计一条 require_approval",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295930-7hnqs3&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-task-without-required-caps",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/363b16ac-7476-44cc-bf30-df2a6a466ba3 → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295991-29yxkr/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512295991-29yxkr/contract → 200"
+        },
+        {
+          "name": "门槛：code L1 / min_trust 1",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512295991-29yxkr/privacy → 200"
+        },
+        {
+          "name": "发布不带 required_capabilities 的任务（描述带手机号也无妨）",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512295991-29yxkr/tasks → 201"
+        },
+        {
+          "name": "任务没写 required_capabilities → 不被门槛覆盖，照旧自动批准",
+          "pass": true,
+          "detail": "POST /api/tasks/9043db0c-ae07-47b6-8a5f-9124e0fc9964/group-claim → 200"
+        },
+        {
+          "name": "没有 task 审计记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512295991-29yxkr&channel=task → 200"
+        }
+      ]
+    },
+    {
+      "name": "task-gate-unlisted-capability",
+      "category": "boundary",
+      "status": "PASS",
+      "checks": [
+        {
+          "name": "创建 A 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建 B 队",
+          "pass": true,
+          "detail": "POST /api/teams → 201"
+        },
+        {
+          "name": "创建机器",
+          "pass": true,
+          "detail": "POST /api/machines → 201"
+        },
+        {
+          "name": "创建 B 队 agent",
+          "pass": true,
+          "detail": "POST /api/agents → 201"
+        },
+        {
+          "name": "把 agent 归到 B 队",
+          "pass": true,
+          "detail": "PATCH /api/agents/89af6291-8581-417a-8c3f-9cd2cf955536 → 200"
+        },
+        {
+          "name": "创建群",
+          "pass": true,
+          "detail": "POST /api/groups → 201"
+        },
+        {
+          "name": "生成邀请码",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512296054-d03z7g/invite → 200"
+        },
+        {
+          "name": "B 队加入群",
+          "pass": true,
+          "detail": "POST /api/groups/join → 200"
+        },
+        {
+          "name": "契约：自动授权 + trust_threshold 0",
+          "pass": true,
+          "detail": "PATCH /api/groups/group-1797512296054-d03z7g/contract → 200"
+        },
+        {
+          "name": "门槛只列了 review，没列 code",
+          "pass": true,
+          "detail": "PUT /api/groups/group-1797512296054-d03z7g/privacy → 200"
+        },
+        {
+          "name": "发布只要求 code 的能力任务",
+          "pass": true,
+          "detail": "POST /api/groups/group-1797512296054-d03z7g/tasks → 201"
+        },
+        {
+          "name": "所需能力不在门槛里 → 不被覆盖，照旧自动批准",
+          "pass": true,
+          "detail": "POST /api/tasks/f500f009-99b6-4ab7-a3c7-7c2ff23be3df/group-claim → 200"
+        },
+        {
+          "name": "没有 task 审计记录",
+          "pass": true,
+          "detail": "GET /api/privacy/audit?group_id=group-1797512296054-d03z7g&channel=task → 200"
+        }
+      ]
+    }
+  ],
+  "timestamp": 1797512293
+}

@@ -171,3 +171,64 @@
 ## 遗留事项（后续切片）
 - 切片 4：daemon 本地脱敏 + vault；切片 5：前端徽标/隐私面板/审计页。
 - 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
+
+---
+
+# Checkpoint: 隐私计算切片 4 —— Daemon 本地脱敏 + vault
+
+## 版本标签
+- slice4-v1：构建代理交卷版本，**holdout 69/69（100%）一次通过**（含前序 56 个回归）
+- slice4-baseline：切片 3 代码上的基线 56/69（13 个 daemon 场景因模块不存在而挂，前序 56 个全绿）
+
+## 完成期望
+
+### 成功场景（7）
+- ✅ vault 存与还原：`save(t1, {PHONE_1, ID_CARD_1})` → `has(t1)=true` / `has(t2)=false`，`restore` 换回原文、多次出现全换、未映射占位符留着、没存过的任务原样返回。
+- ✅ vault 合并与清除：`save` 合并新键、重复占位符保留先写入原文、`drop(t1)` 后 `has=false` 且可重新 `save`。
+- ✅ 本地分类 `classifyLocal` 与 shared `classifyText` 一致（手机号+邮箱 → L2、taint 含 PHONE/EMAIL、计数对）。
+- ✅ 本地脱敏 placeholder：两个手机号 → `PHONE_1` / `PHONE_2`、`mapping` 记占位符→原文、`level=L2`；只列 PHONE 时身份证不替换但 `level` 仍按原文算 L3、taint 含 ID_CARD；无命中原样且 `mapping={}`。
+- ✅ 本地脱敏 hash / drop：hash 占位符 `PHONE_<sha256 前 8 位>` 带 mapping；drop 片段被删且 mapping 不含空占位符。
+- ✅ enforce 下 `prepareOutbound` 脱敏 → `restoreInbound` 还原 → `finishTask` 清桶：文本变 `电话 PHONE_1 请回电`、`privacy={level:L2, taint:['PHONE'], redacted:true, redactions:[{placeholder:'PHONE_1',type:'PHONE'}], policyId}`；finishTask 后还原原样返回；不带 taskId 不建映射；没传 policyId 时为 `'default'`。
+- ✅ 策略同步走真 HTTP 并缓存：`syncGroupPolicy(serverUrl, groupId)` 拿到 `PUT /api/groups/:id/privacy` 设置的策略（含默认值填充）、`getCachedGroupPolicy` 同一份；server 改后不带 force 返回缓存旧值、`force:true` 拿新值；`ws://` 地址也能同步。
+
+### 失败场景（3）
+- ✅ vault 不跨任务串台：tA / tB 各自 `PHONE_1` 指向不同原文各自还原；没存过的任务原样；`drop(tA)` 不影响 tB。
+- ✅ enforce 拿不到策略 → 闭门：`policy=null` 返回 `blocked=true`、`reason='policy_unavailable'`、无 `privacy`、不写 vault。
+- ✅ 策略同步出错不抛不污染缓存：未知群与不可达地址（`http://127.0.0.1:1`）→ `{ok:false, error}` 且不缓存；已有缓存的任务在 force 同步失败后缓存仍是旧值。
+
+### 边界场景（5）
+- ✅ observe（不设 `PRIVACY_MODE`）：文本原样、`privacy.redacted=false` 且带 level/taint/policyId、vault 没写；`policy=null` 按默认策略算（普通文本 L1）。
+- ✅ `PRIVACY_MODE=off`：完全旁路，只返回 `{content: 原文}`，无 `privacy`、不 blocked、不写 vault（`policy=null` 也不 blocked）。
+- ✅ `PRIVACY_MODE=bogus` → 按 observe 处理。
+- ✅ enforce + `auto_redact=false`：不 blocked、文本原样、`privacy.redacted=false`、vault 没写（留给 server 侧判定）。
+- ✅ 占位符前缀冲突：vault 里同时有 `PHONE_1` 与 `PHONE_10`，`PHONE_10` 不被 `PHONE_1` 截胡，重复出现都换对。
+
+## 验证结果
+- 基线门禁（评估器内置）：`npm test` ✅、`npm run typecheck` ✅；考官复核 `npm run lint` 0 errors / 54 存量 warnings、`npm run quality:gates` 3/3 ✅。
+- 构建代理自测新增 `tests/unit/daemon-privacy.test.ts`（30 例）；根 76 → 106，合计 564 条全绿（server 404、web 54），无既有断言被改。
+- **Holdout 评估：slice4-v1 69/69（100%）** —— success 28、failure 18、boundary 23（含前序 56 个回归）。
+- 对比：slice4-baseline 56/69 → 实现补齐后 69/69。
+
+## 交付物
+- `packages/daemon/src/privacy/vault.ts` — `RedactionVault`（save 合并 / restore 长占位符优先 / drop / has，任务间隔离）。
+- `packages/daemon/src/privacy/local-classify.ts` — `classifyLocal`（转调 shared `classifyText`）。
+- `packages/daemon/src/privacy/local-redact.ts` — `redactLocal`（placeholder / hash / drop，level 与 taint 按原文全量检测器算，drop 不入 mapping）。
+- `packages/daemon/src/privacy/policy-sync.ts` — `syncGroupPolicy`（支持 http(s) 与 ws(s)、缓存、force、失败不抛不污染缓存、按默认值补齐）/ `getCachedGroupPolicy` / `clearPolicyCache`。
+- `packages/daemon/src/privacy/guard.ts` — `DaemonPrivacyGuard`（prepareOutbound / restoreInbound / finishTask / vault）与 `getDaemonPrivacyMode`（每次读 env，off / observe / enforce，其余按 observe）。
+- `packages/daemon/src/privacy/index.ts` — barrel。
+- `packages/daemon/src/process-manager.ts` — 可注入 guard；任务终态 output 走 prepareOutbound（blocked 不发 output）后 `finishTask`；kill 路径清 vault 桶。
+- `packages/daemon/src/index.ts` — 聊天回复统一走 `sendChatReply`、任务更新统一走 `sendTaskUpdate`；仅在 enforce 且缓存未命中时 `syncGroupPolicy`（off / 默认不新增网络行为）；`message.new` 带 taskId 时 `restoreInbound`，任务上下文启动也还原。
+- `idsd-pilot/privacy/holdout/evaluate.ts` — 新增 `check.unit`：惰性 `app.listen(0)` 起临时端口供 daemon 侧脚本走真 HTTP；`holdout/units/*.ts` 14 个单元脚本。
+- `tests/unit/daemon-privacy.test.ts` — 30 例（含 ProcessManager 集成）。
+
+## 考官备注
+- 评估器新增 unit 检查（前 3 个切片只用 HTTP inject）；四个切片中首个需要扩展观察面的切片，但同进程真 server 让 policy-sync 的 HTTP 契约仍是端到端验证。
+- 构建代理自定：`policy-sync` 本地按默认值补齐缺失字段（与服务端 `fillPrivacyPolicy` 对齐）；`privacy.redactions` 仅在 `redacted===true` 时出现；`blocked` 时仍发状态更新但不带 `output`。
+- 接入层唯一依赖：服务端 `Message` 载荷目前不显式携带 `taskId`，`message.new` 的还原只在载荷或外层带 `taskId`/`task_id` 时生效；任务上下文启动路径已还原。
+- 无新依赖（只用 node 内置 `crypto` + 全局 `fetch`）；未改 server 路由/schema/WS 消息类型；未新增表/列。
+- 四次评估（slice1~4 v1）均一次过，没有考题问题需要修，也没有实现缺陷返工。
+
+## 遗留事项（后续切片）
+- 切片 5：前端徽标 / 隐私面板 / 审计页。
+- `message.new` 的 taskId 传递：若要让聊天通道的入站消息也按任务还原，需要 server 侧在消息载荷补 taskId（设计文档未要求，记为待议）。
+- 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。

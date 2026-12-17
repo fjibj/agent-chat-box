@@ -1,7 +1,8 @@
-import type { Task } from '@agent-chat-box/shared';
+import type { PrivacyLabel, Task } from '@agent-chat-box/shared';
 import { MSG } from '@agent-chat-box/shared';
 import type { BaseAgentDriver, AgentProcess } from './agent-driver/base.js';
 import type { DaemonConnection } from './connection.js';
+import { DaemonPrivacyGuard, getCachedGroupPolicy } from './privacy/index.js';
 
 export interface ManagedProcess {
   id: string;
@@ -14,9 +15,30 @@ export interface ManagedProcess {
 export class ProcessManager {
   private processes = new Map<string, ManagedProcess>();
   private connection: DaemonConnection;
+  private privacyGuard: DaemonPrivacyGuard;
 
-  constructor(connection: DaemonConnection) {
+  constructor(connection: DaemonConnection, privacyGuard?: DaemonPrivacyGuard) {
     this.connection = connection;
+    this.privacyGuard = privacyGuard ?? new DaemonPrivacyGuard();
+  }
+
+  /** Prepare task output through the local privacy guard using the cached group policy. */
+  private prepareTaskOutput(
+    task: Task,
+    output: string,
+  ): { blocked: boolean; content: string; privacy?: PrivacyLabel } {
+    const policy = task.groupId ? (getCachedGroupPolicy(task.groupId) ?? null) : null;
+    const prepared = this.privacyGuard.prepareOutbound({
+      text: output,
+      policy,
+      policyId: task.groupId ?? 'default',
+      taskId: task.id,
+    });
+    return {
+      blocked: prepared.blocked === true,
+      content: prepared.content,
+      privacy: prepared.privacy,
+    };
   }
 
   /** Start a task with a driver */
@@ -52,11 +74,18 @@ export class ProcessManager {
     // Handle completion
     process.onComplete((result) => {
       this.processes.delete(process.id);
-      this.connection.send(MSG.TASK_UPDATE, {
+      // Cap output size, then apply local redaction before anything leaves the machine.
+      const prepared = this.prepareTaskOutput(task, result.output.slice(0, 10000));
+      const payload: Record<string, unknown> = {
         task_id: task.id,
         status: 'completed',
-        output: result.output.slice(0, 10000), // cap output size
-      });
+      };
+      if (!prepared.blocked) {
+        payload.output = prepared.content;
+        if (prepared.privacy) payload.privacy = prepared.privacy;
+      }
+      this.connection.send(MSG.TASK_UPDATE, payload);
+      this.privacyGuard.finishTask(task.id);
       console.log(
         `[process] Task ${task.id} completed by ${driver.name} (exit=${result.exitCode})`,
       );
@@ -65,11 +94,17 @@ export class ProcessManager {
     // Handle errors
     process.onError((error) => {
       this.processes.delete(process.id);
-      this.connection.send(MSG.TASK_UPDATE, {
+      const prepared = this.prepareTaskOutput(task, error.message);
+      const payload: Record<string, unknown> = {
         task_id: task.id,
         status: 'failed',
-        output: error.message,
-      });
+      };
+      if (!prepared.blocked) {
+        payload.output = prepared.content;
+        if (prepared.privacy) payload.privacy = prepared.privacy;
+      }
+      this.connection.send(MSG.TASK_UPDATE, payload);
+      this.privacyGuard.finishTask(task.id);
       console.error(`[process] Task ${task.id} failed: ${error.message}`);
     });
 
@@ -84,6 +119,7 @@ export class ProcessManager {
 
     managed.process.kill();
     this.processes.delete(processId);
+    this.privacyGuard.finishTask(managed.taskId);
     console.log(`[process] Killed process ${processId}`);
     return true;
   }
@@ -95,6 +131,7 @@ export class ProcessManager {
       if (managed.agentId === agentId) {
         managed.process.kill();
         this.processes.delete(id);
+        this.privacyGuard.finishTask(managed.taskId);
         count++;
       }
     }
@@ -106,6 +143,7 @@ export class ProcessManager {
     const count = this.processes.size;
     for (const [, managed] of this.processes) {
       managed.process.kill();
+      this.privacyGuard.finishTask(managed.taskId);
     }
     this.processes.clear();
     return count;
