@@ -4,6 +4,7 @@ import yaml from 'js-yaml';
 import { MSG } from '@agent-chat-box/shared';
 import { getDatabase } from '../db/index.js';
 import { checkThreshold } from '../modules/reputation.js';
+import { gateTaskClaim } from '../modules/privacy/task-gate.js';
 import { broadcastToTeam } from '../ws/handler.js';
 import { indexGroupTask } from '../federation/hub.js';
 
@@ -253,6 +254,36 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
       }
     }
 
+    // Privacy trust gate: enforce mode only, and only when the task capabilities hit
+    // the group's capability_levels entries. Deny stops the claim before any
+    // authorization request is created.
+    const privacyGate = gateTaskClaim({
+      groupId: groupTask.group_id,
+      taskId: tid,
+      teamId: body.team_id,
+      agentId: body.agent_id,
+      title: (task.title as string | null) ?? '',
+      description: (task.description as string | null) ?? '',
+      requiredCapabilities: requiredCaps,
+    });
+
+    if (privacyGate?.decision === 'deny') {
+      return reply.status(403).send({
+        error: 'Task blocked by privacy policy',
+        code: 'PRIVACY_DENIED',
+        audit_id: privacyGate.auditId,
+      });
+    }
+
+    const privacyField = privacyGate
+      ? {
+          decision: privacyGate.decision,
+          level: privacyGate.level,
+          reason: privacyGate.reason,
+          audit_id: privacyGate.auditId,
+        }
+      : undefined;
+
     const now = Math.floor(Date.now() / 1000);
     const authRequestId = crypto.randomUUID();
 
@@ -289,7 +320,9 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
       }
       groupStmt2.free();
 
-      if (authMode === 'auto') {
+      // A privacy require_approval decision forces manual review even when the
+      // group contract is auto and the trust_threshold is met.
+      if (authMode === 'auto' && privacyGate?.decision !== 'require_approval') {
         // Check reputation threshold
         const meetsThreshold = checkThreshold(body.team_id, groupTask.group_id, trustThreshold);
         if (meetsThreshold) {
@@ -331,6 +364,7 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
             authorization_request_id: authRequestId,
             status: 'claimed',
             auto_approved: true,
+            ...(privacyField ? { privacy: privacyField } : {}),
           };
         }
         // Below threshold: falls through to manual flow
@@ -350,6 +384,7 @@ export async function registerGroupTaskRoutes(app: FastifyInstance): Promise<voi
         authorization_request_id: authRequestId,
         status: 'pending_authorization',
         expires_at: now + 300,
+        ...(privacyField ? { privacy: privacyField } : {}),
       };
     } catch (err) {
       const error = err as Error;

@@ -71,9 +71,31 @@ phases:
       对比 slice2-baseline 35/44（9 个 enforce 专属场景失败）。
       评估器新增 per-scenario env 覆写（front-matter env）。
 
+  - name: slice3-build
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      切片 3：信任门槛与跨团队审批联动（enforce 下 group-claim 按 capability_levels
+      判定 allow / require_approval / deny，审计 channel='task'）。
+      构建代理交付：modules/privacy/task-gate.ts（gateTaskClaim）、group-tasks.ts 接门槛
+      （deny 403、require_approval 抑制 auto 自动批准、响应附 privacy）、task-gate.test.ts（13 例）。
+      门禁：npm test（534 全绿）/ typecheck / lint（0 errors）/ quality:gates 全绿。
+
+  - name: slice3-evaluation
+    status: completed
+    started_at: 2026-12-17
+    completed_at: 2026-12-17
+    notes: |
+      holdout 评估 slice3-v1：56/56（100%）一次通过——success 23、failure 15、
+      boundary 18（含前序 44 个回归）。基线门禁 test/typecheck 均 true。
+      对比 slice3-baseline 49/56（7 个门槛专属场景失败）。
+
 version_tags:
   - slice0-sanity
   - slice1-baseline
   - slice1-v1
   - slice2-baseline
   - slice2-v1
+  - slice3-baseline
+  - slice3-v1

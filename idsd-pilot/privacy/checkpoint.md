@@ -120,4 +120,54 @@
 - 构建代理自报门禁与考官复核一致（test/typecheck/lint/gates 全绿）。
 
 ## 遗留事项（后续切片）
-- 切片 3：信任门槛与跨团队审批联动（`capability_levels[].min_trust` + `authorization_requests`）；切片 4：daemon 本地脱敏 + vault；切片 5：前端徽标/隐私面板/审计页。
+- 切片 3：信任门槛与跨团队审批联动 —— 已完成，见下。
+- 切片 4：daemon 本地脱敏 + vault；切片 5：前端徽标/隐私面板/审计页。
+
+---
+
+# Checkpoint: 隐私计算切片 3 —— 信任门槛与跨团队审批联动
+
+## 版本标签
+- slice3-v1：构建代理交卷版本，**holdout 56/56（100%）一次通过**（含前序 44 个回归）
+- slice3-baseline：切片 2 代码上的基线 49/56（7 个门槛专属场景失败，5 个「不被覆盖」边界场景与 44 个旧回归均绿）
+
+## 完成期望
+
+### 成功场景
+- ✅ 信誉达标的团队领取被门槛覆盖的任务：热身任务完成拿信誉 1 → 200 `claimed` / `auto_approved=true`，响应带 `privacy={decision:'allow', level:'L1', reason:'trust_meets_min_trust', audit_id}`，审计一条 allow（channel=task、payload_hash 64 位 hex）。
+- ✅ 信誉不够但级别没超 → 200 `pending_authorization`，`privacy.decision=require_approval`（契约 auto 也不自动批），审计按 `decision=require_approval` 查得到、`decision=allow` 查不到；`POST /api/authorizations/:id/approve` 后任务 `claimed`。
+- ✅ 级别正好在能力上限内（任务描述带身份证 L3、上限 L3）：allow，响应不回显身份证原文，审计 `level=L3`、`entity_counts={ID_CARD:1}`。
+
+### 失败场景
+- ✅ 任务级别超过能力 `max_level`（手机号 L2、上限 L1）：403 `{error:'Task blocked by privacy policy', code:'PRIVACY_DENIED', audit_id}`，响应不含手机号；任务仍 pending；没有创建授权请求；审计 deny / capability_level_exceeded / L2 / PHONE:1。
+- ✅ 多能力取最严 `max_level`（code L3 + review L1 → 有效 L1）：带手机号的任务 403 deny。
+- ✅ `default_level` 抬高任务级别（default L2、分类 L1、上限 L1）：403 deny，审计 level=L2、entity_counts={}。
+
+### 边界场景
+- ✅ observe（不设 PRIVACY_MODE）：门槛不生效，照旧自动批准、响应无 privacy、无 task 审计。
+- ✅ `PRIVACY_MODE=off`：完全旁路，照旧自动批准、无审计。
+- ✅ 老群没有 `capability_levels`：照旧自动批准、无审计。
+- ✅ 任务没有 `required_capabilities`：不被门槛覆盖，照旧自动批准、无审计。
+- ✅ 任务要的能力不在 `capability_levels` 里：不被覆盖，照旧自动批准、无审计。
+- ✅ 多能力取最严 `min_trust`（code 0 + review 1 → 有效 1）：信誉 0 不达标 → require_approval。
+
+## 验证结果
+- 基线门禁（评估器内置）：`npm test` ✅、`npm run typecheck` ✅；考官复核 `npm run lint` 0 errors / 54 存量 warnings、`npm run quality:gates` 3/3 ✅。
+- 构建代理自测新增 `modules/privacy/task-gate.test.ts`（13 例）；server 391 → 404，合计 534 条全绿，无既有断言被改。
+- **Holdout 评估：slice3-v1 56/56（100%）** —— success 23、failure 15、boundary 18（含前序 44 个回归）。
+- 对比：slice3-baseline 49/56 → 实现补齐后 56/56。
+
+## 交付物
+- `packages/server/src/modules/privacy/task-gate.ts` — `gateTaskClaim()`：模式/门槛命中判断、有效条目合并（最低 max_level + 最高 min_trust）、任务文本分类（title + '\n' + description，与 default_level 取高）、deny → require_approval → allow 判定顺序、审计写入。
+- `packages/server/src/api/group-tasks.ts` — 跨团队 claim：前置校验之后、创建授权请求之前接门槛；deny 回 403；require_approval 抑制 auto 自动批准；allow/require_approval 响应附 `privacy` 字段。
+- `packages/server/src/modules/privacy/task-gate.test.ts` — 13 个单元/HTTP 测试。
+- `packages/server/src/modules/privacy/index.ts` — 导出 task-gate。
+
+## 考官备注
+- 没有新增表/列/依赖；审批通过端点（`api/authorizations.ts`）未改。
+- 构建代理自定：对畸形 `capability_levels` 条目（max_level 非法 / min_trust 非有限数）跳过、`default_level` 非法回退 L1（防御性，正常写入路径已校验）。
+- 三次评估（slice1-v1、slice2-v1、slice3-v1）均一次过，至今没有出现需要修考卷的考题问题，也没有实现缺陷返工。
+
+## 遗留事项（后续切片）
+- 切片 4：daemon 本地脱敏 + vault；切片 5：前端徽标/隐私面板/审计页。
+- 域层/联邦级级别匹配（设计文档 Stage 3）尚未纳入切片。
